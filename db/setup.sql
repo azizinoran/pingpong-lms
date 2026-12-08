@@ -9,7 +9,8 @@
 
 create table if not exists settings (
   id int primary key default 1 check (id = 1),
-  min_minutes int not null default 60,
+  min_minutes int not null default 60,   -- tidak digunakan lagi (diganti watch_percent)
+  watch_percent int not null default 90, -- % daripada jumlah masa video minggu
   coverage numeric not null default 0.8,
   sequential boolean not null default true,
   check_minutes int not null default 15,

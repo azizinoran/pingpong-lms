@@ -10,7 +10,7 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 - Log masuk seterusnya dengan matrik + kata laluan (disimpan sebagai hash scrypt). Akaun dikunci 15 minit selepas 5 cubaan salah.
 - Video dimainkan melalui embed rasmi YouTube (mod privasi `youtube-nocookie.com`), dan nama channel dipaparkan.
 - Masa hanya dikira bila video **sedang dimainkan** dan **tab dibuka**. Selepas 15 minit tanpa interaksi, video dijeda dengan soalan "Masih menonton?".
-- Kuiz dibuka bila masa tonton cukup 60 minit **dan** setiap video ditonton sekurang-kurangnya 80%.
+- Kuiz dibuka bila masa tonton mencapai **90% daripada jumlah masa video minggu itu** (dikira automatik bagi setiap minggu) **dan** setiap video ditonton sekurang-kurangnya 80%.
 - Soalan dan pilihan jawapan disusun rawak. Ada pemasa, bilangan cubaan boleh ditetapkan (lalai 2, markah tertinggi dikira), dan jawapan disemak di server.
 
 **Pensyarah** (`/pensyarah`)
@@ -30,7 +30,7 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
 4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
    *(Atau tampal `db/setup.sql` sahaja, yang menggabungkan kedua-duanya.)*
-   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` dan `db/migrate-02-cubaan-kuiz.sql` (sekali sahaja, ikut turutan).
+   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` `db/migrate-02-cubaan-kuiz.sql` dan `db/migrate-03-peratus-tontonan.sql` (sekali sahaja, ikut turutan).
 5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
 > Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.

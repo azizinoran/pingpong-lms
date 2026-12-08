@@ -39,14 +39,21 @@ export function mergeVideos(a: VideosState, b: VideosState): VideosState {
   return out;
 }
 
-export type Settings = { min_minutes: number; coverage: number; sequential: boolean; check_minutes: number; max_attempts: number };
+export type Settings = { watch_percent: number; coverage: number; sequential: boolean; check_minutes: number; max_attempts: number };
+
+/** Masa tonton minimum (saat) = peratus daripada jumlah masa video minggu itu, dibundarkan ke bawah ke minit penuh. */
+export function requiredSeconds(videos: { duration_sec: number }[], watchPercent: number) {
+  const total = videos.reduce((t, v) => t + (Number(v.duration_sec) || 0), 0);
+  if (!total) return 0;
+  return Math.max(60, Math.floor((total * watchPercent) / 100 / 60) * 60);
+}
 
 export function requirement(
   progress: { seconds: number; videos: VideosState } | undefined,
   videos: { youtube_id: string; duration_sec: number }[],
   s: Settings
 ) {
-  const need = s.min_minutes * 60;
+  const need = requiredSeconds(videos, s.watch_percent);
   const secs = progress?.seconds || 0;
   const covs = videos.map(v => coverageOf(progress?.videos?.[v.youtube_id], v.duration_sec));
   const timeOk = secs >= need;

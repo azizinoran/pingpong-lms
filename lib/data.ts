@@ -14,8 +14,8 @@ export type ProgressRow = { student_id: string; week: number; seconds: number; v
 export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number; tries: number };
 
 export async function getSettings(): Promise<Settings> {
-  const [s] = await db()<Settings[]>`select min_minutes, coverage, sequential, check_minutes, max_attempts from settings where id = 1`;
-  return s ? { ...s, coverage: Number(s.coverage) } : { min_minutes: 60, coverage: 0.8, sequential: true, check_minutes: 15, max_attempts: 2 };
+  const [s] = await db()<Settings[]>`select watch_percent, coverage, sequential, check_minutes, max_attempts from settings where id = 1`;
+  return s ? { ...s, coverage: Number(s.coverage) } : { watch_percent: 90, coverage: 0.8, sequential: true, check_minutes: 15, max_attempts: 2 };
 }
 
 export async function getWeeks(): Promise<Week[]> {

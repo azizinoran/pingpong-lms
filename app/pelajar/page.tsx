@@ -21,7 +21,7 @@ export default async function StudentHome() {
       <section className="hero">
         <div>
           <h1>Hai {first}, {next ? `teruskan Minggu ${next.n}` : 'semua minggu selesai!'}</h1>
-          <p>Tonton video minggu ini sekurang-kurangnya {settings.min_minutes} minit. Kuiz akan terbuka bila syarat tontonan dipenuhi.</p>
+          <p>Tonton sekurang-kurangnya {settings.watch_percent}% daripada jumlah masa video setiap minggu. Kuiz akan terbuka bila syarat tontonan dipenuhi.</p>
           <div className="stats">
             <div><span className="num">{Math.floor(totalS / 60)}</span><small>minit ditonton</small></div>
             <div><span className="num">{done.length}/{weeks.length}</span><small>kuiz selesai</small></div>
@@ -44,7 +44,7 @@ export default async function StudentHome() {
           const chip = a ? <span className="chip ok">Selesai · {a.pct}%</span>
             : !u.ok ? <span className="chip">🔒 {u.why}</span>
             : r.ok ? <span className="chip go">Kuiz sedia</span>
-            : <span className="chip">{Math.floor(r.secs / 60)}/{settings.min_minutes} min</span>;
+            : <span className="chip">{Math.floor(r.secs / 60)}/{r.need / 60} min</span>;
           const nv = videos.filter(v => v.week === w.n).length;
           return (
             <Link key={w.n} className={'wk' + (u.ok ? '' : ' locked')} href={`/pelajar/minggu/${w.n}`} aria-disabled={!u.ok} tabIndex={u.ok ? 0 : -1}>

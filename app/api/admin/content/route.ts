@@ -21,12 +21,12 @@ export async function POST(req: Request) {
     const sql = db();
     switch (b.action) {
       case 'saveSettings': {
-        const min = Math.max(1, Math.min(600, Number(b.min_minutes) || 60));
+        const pctW = Math.max(10, Math.min(100, Math.round(Number(b.watch_percent) || 90)));
         const cov = Math.max(0, Math.min(1, Number(b.coverage) || 0));
         const chk = Math.max(1, Math.min(120, Number(b.check_minutes) || 15));
         const tries = Math.max(1, Math.min(10, Math.round(Number(b.max_attempts) || 2)));
-        await sql`insert into settings (id, min_minutes, coverage, sequential, check_minutes, max_attempts) values (1, ${min}, ${cov}, ${!!b.sequential}, ${chk}, ${tries})
-          on conflict (id) do update set min_minutes = excluded.min_minutes, coverage = excluded.coverage, sequential = excluded.sequential,
+        await sql`insert into settings (id, watch_percent, coverage, sequential, check_minutes, max_attempts) values (1, ${pctW}, ${cov}, ${!!b.sequential}, ${chk}, ${tries})
+          on conflict (id) do update set watch_percent = excluded.watch_percent, coverage = excluded.coverage, sequential = excluded.sequential,
             check_minutes = excluded.check_minutes, max_attempts = excluded.max_attempts`;
         return ok();
       }

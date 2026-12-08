@@ -18,7 +18,8 @@ create table if not exists students (
   matrik text not null unique,
   nama text not null,
   kumpulan text not null default '',
-  pin text not null,
+  password_hash text,              -- null = belum daftar
+  registered_at timestamptz,
   failed_attempts int not null default 0,
   locked_until timestamptz,
   last_login timestamptz,

@@ -6,7 +6,8 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 ## Ciri utama
 
 **Pelajar**
-- Log masuk dengan **no. matrik + PIN 4 digit**. Akaun dikunci 15 minit selepas 5 cubaan salah.
+- **Daftar kali pertama** dengan no. matrik dan cipta kata laluan sendiri. Hanya matrik dalam senarai kelas boleh mendaftar, dan setiap matrik hanya boleh didaftar sekali.
+- Log masuk seterusnya dengan matrik + kata laluan (disimpan sebagai hash scrypt). Akaun dikunci 15 minit selepas 5 cubaan salah.
 - Video dimainkan melalui embed rasmi YouTube (mod privasi `youtube-nocookie.com`), dan nama channel dipaparkan.
 - Masa hanya dikira bila video **sedang dimainkan** dan **tab dibuka**. Selepas 15 minit tanpa interaksi, video dijeda dengan soalan "Masih menonton?".
 - Kuiz dibuka bila masa tonton cukup 60 minit **dan** setiap video ditonton sekurang-kurangnya 80%.
@@ -14,7 +15,7 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 
 **Pensyarah** (`/pensyarah`)
 - **Ringkasan**: KPI kelas, graf kadar siap kuiz dan purata markah setiap minggu, taburan markah, kemajuan ikut kumpulan, serta senarai pelajar yang belum log masuk, ketinggalan, atau mempunyai purata bawah 50%.
-- **Pelajar**: import dari Excel (salin-tampal) atau CSV, jadual minit dan markah setiap minggu, eksport CSV, cetak slip PIN, reset PIN, reset kuiz, padam pelajar.
+- **Pelajar**: import dari Excel (salin-tampal) atau CSV, jadual minit dan markah setiap minggu, status daftar setiap pelajar, eksport CSV, reset kata laluan, reset kuiz, padam pelajar.
 - **Kandungan & tetapan**: tambah, ubah, susun atau padam video YouTube; urus bank soalan; tetapkan tarikh buka minggu dan bilangan soalan kuiz; ubah syarat minit dan % tontonan.
 
 Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
@@ -28,6 +29,8 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 2. Dalam Neon Console, buka **SQL Editor**.
 3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
 4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
+   *(Atau tampal `db/setup.sql` sahaja, yang menggabungkan kedua-duanya.)*
+   > Jika database dicipta dengan versi PIN yang lama, jalankan `db/migrate-01-kata-laluan.sql` sekali.
 5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
 > Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.
@@ -49,8 +52,8 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 ### 3. Mula guna
 1. Buka `https://<pautan-anda>/pensyarah` dan log masuk dengan `ADMIN_PASSWORD`.
 2. Pergi ke tab **Pelajar → Import senarai pelajar**. Salin 3 lajur dari Excel (**Nama, Matrik, Kumpulan**), tampal, kemudian tekan **Import**.
-3. Tekan **Cetak slip PIN** dan edarkan slip tersebut kepada pelajar.
-4. Pelajar boleh mula di `https://<pautan-anda>`.
+3. Kongsi pautan `https://<pautan-anda>` kepada pelajar. Mereka pilih **Daftar kali pertama**, masukkan no. matrik dan cipta kata laluan.
+4. Pantau siapa yang belum mendaftar di tab **Ringkasan**. Kalau pelajar lupa kata laluan, buka tab **Pelajar → Urus → Reset kata laluan**, dan pelajar tu daftar semula.
 
 ## Pembangunan tempatan
 ```bash

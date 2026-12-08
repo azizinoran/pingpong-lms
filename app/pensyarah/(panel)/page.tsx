@@ -6,8 +6,8 @@ export const dynamic = 'force-dynamic';
 export default async function Dashboard() {
   const d = await getAllData();
   const N = d.students.length;
-  const started = d.students.filter(s => s.last_login);
-  const never = d.students.filter(s => !s.last_login);
+  const started = d.students.filter(s => s.registered);
+  const never = d.students.filter(s => !s.registered);
   const totalMin = Math.round(d.progress.reduce((t, p) => t + p.seconds, 0) / 60);
   const avgAll = d.attempts.length ? Math.round(d.attempts.reduce((t, a) => t + a.pct, 0) / d.attempts.length) : null;
 
@@ -30,7 +30,7 @@ export default async function Dashboard() {
   });
   const lowScore = byStudent.filter(x => x.avg !== null && x.avg < 50).sort((a, b) => (a.avg! - b.avg!)).slice(0, 8);
   const maxDone = Math.max(0, ...byStudent.map(x => x.n));
-  const behind = byStudent.filter(x => x.s.last_login && x.n <= maxDone - 2).sort((a, b) => a.n - b.n).slice(0, 8);
+  const behind = byStudent.filter(x => x.s.registered && x.n <= maxDone - 2).sort((a, b) => a.n - b.n).slice(0, 8);
 
   const groups = [...new Set(d.students.map(s => s.kumpulan || '—'))].sort();
   const groupStats = groups.map(g => {
@@ -43,7 +43,7 @@ export default async function Dashboard() {
     return (
       <div className="card">
         <h1 style={{ fontSize: 36 }}>Belum ada pelajar</h1>
-        <p>Import senarai pelajar dahulu. Sistem akan menjana PIN 4 digit untuk setiap pelajar.</p>
+        <p>Import senarai pelajar dahulu. Selepas itu pelajar mendaftar sendiri dengan no. matrik dan kata laluan masing-masing.</p>
         <Link className="btn" href="/pensyarah/pelajar">Import pelajar</Link>
       </div>
     );
@@ -53,7 +53,7 @@ export default async function Dashboard() {
     <>
       <div className="pagehead">
         <div>
-          <h1>{started.length} daripada {N} pelajar sudah mula belajar</h1>
+          <h1>{started.length} daripada {N} pelajar sudah mendaftar</h1>
           <p className="muted" style={{ margin: '6px 0 0' }}>Data terkini · {new Date().toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' })}</p>
         </div>
         <a className="btn ghost" href="/api/admin/export">Muat turun CSV</a>
@@ -61,7 +61,7 @@ export default async function Dashboard() {
 
       <div className="kpis">
         <div className="kpi"><span className="num">{N}</span><small>pelajar berdaftar</small></div>
-        <div className="kpi"><span className="num">{never.length}</span><small>belum pernah log masuk</small></div>
+        <div className="kpi"><span className="num">{never.length}</span><small>belum mendaftar akaun</small></div>
         <div className="kpi"><span className="num">{d.attempts.length}</span><small>kuiz dijawab (daripada {N * d.weeks.length})</small></div>
         <div className="kpi"><span className="num">{avgAll === null ? '–' : avgAll + '%'}</span><small>purata markah kuiz</small></div>
         <div className="kpi"><span className="num">{Math.round(totalMin / 60)}</span><small>jam video ditonton</small></div>
@@ -106,9 +106,9 @@ export default async function Dashboard() {
 
       <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
         <section className="card">
-          <h2>Belum log masuk ({never.length})</h2>
+          <h2>Belum mendaftar ({never.length})</h2>
           {never.length ? <ul className="list">{never.slice(0, 10).map(s => <li key={s.id}><span>{s.nama}</span><span className="muted">{s.matrik}</span></li>)}</ul>
-            : <p className="okmsg">Semua pelajar sudah log masuk.</p>}
+            : <p className="okmsg">Semua pelajar sudah mendaftar.</p>}
           {never.length > 10 && <p className="muted" style={{ fontSize: 14 }}>+{never.length - 10} lagi di tab Pelajar</p>}
         </section>
         <section className="card">

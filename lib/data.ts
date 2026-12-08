@@ -8,7 +8,7 @@ export type Week = {
 };
 export type Video = { id: string; week: number; position: number; youtube_id: string; title: string; channel: string; duration_sec: number };
 export type Question = { id: string; week: number; text: string; options: string[]; correct: number; active: boolean };
-export type Student = { id: string; matrik: string; nama: string; kumpulan: string; pin: string; last_login: string | null; created_at: string; locked_until: string | null };
+export type Student = { id: string; matrik: string; nama: string; kumpulan: string; registered: boolean; last_login: string | null; created_at: string; locked_until: string | null };
 export type ProgressRow = { student_id: string; week: number; seconds: number; videos: VideosState; updated_at: string };
 export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number };
 
@@ -62,7 +62,7 @@ export function unlocked(w: Week, attempts: Record<number, Attempt>, s: Settings
 export async function getAllData() {
   const sql = db();
   const [students, progress, attempts, weeks] = await Promise.all([
-    sql<Student[]>`select id, matrik, nama, kumpulan, pin, last_login, created_at, locked_until from students order by kumpulan, nama`,
+    sql<Student[]>`select id, matrik, nama, kumpulan, (password_hash is not null) as registered, last_login, created_at, locked_until from students order by kumpulan, nama`,
     sql<Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[]>`select student_id, week, seconds from progress`,
     sql<Attempt[]>`select student_id, week, score, total, pct, submitted_at, duration_sec from quiz_attempts`,
     getWeeks()

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
+import PasswordInput from '@/components/PasswordInput';
 
 export default function LoginForm() {
   const router = useRouter();
@@ -29,8 +30,8 @@ export default function LoginForm() {
         : '14 minggu · 1 jam video setiap minggu · kuiz selepas menonton'}</p>
       <label className="f">No. matrik<input name="matrik" required maxLength={30} autoComplete="username" style={{ textTransform: 'uppercase' }} /></label>
       <label className="f">{reg ? 'Cipta kata laluan (sekurang-kurangnya 6 aksara)' : 'Kata laluan'}
-        <input name="password" type="password" required minLength={reg ? 6 : 1} maxLength={72} autoComplete={reg ? 'new-password' : 'current-password'} /></label>
-      {reg && <label className="f">Taip semula kata laluan<input name="confirm" type="password" required maxLength={72} autoComplete="new-password" /></label>}
+        <PasswordInput name="password" required minLength={reg ? 6 : 1} maxLength={72} autoComplete={reg ? 'new-password' : 'current-password'} /></label>
+      {reg && <label className="f">Taip semula kata laluan<PasswordInput name="confirm" required maxLength={72} autoComplete="new-password" /></label>}
       <div className="err" role="alert">{err}</div>
       <button className="btn" disabled={busy}>{busy ? 'Sila tunggu…' : reg ? 'Daftar & masuk' : 'Masuk'}</button>
       <p className="muted" style={{ margin: 0, fontSize: 14 }}>{reg

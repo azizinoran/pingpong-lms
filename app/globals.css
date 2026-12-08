@@ -152,3 +152,9 @@ td.pass{color:var(--ok);font-weight:600}td.fail{color:var(--bad);font-weight:600
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:12px;padding:4px;gap:4px}
 .seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-weight:600;cursor:pointer}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.pw{position:relative;display:block}
+.pw input{padding-right:52px}
+.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:8px;display:grid;place-items:center}
+.pw button:hover{color:var(--ink)}
+.pw button:focus-visible{outline:3px solid var(--ball);outline-offset:0}
+.pw input::-ms-reveal{display:none}

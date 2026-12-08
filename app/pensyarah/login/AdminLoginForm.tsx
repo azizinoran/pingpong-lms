@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
+import PasswordInput from '@/components/PasswordInput';
 
 export default function AdminLoginForm() {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default function AdminLoginForm() {
       catch (x) { setErr((x as Error).message); setBusy(false); }
     }}>
       <h1 style={{ fontSize: 34 }}>Papan pensyarah</h1>
-      <label className="f">Kata laluan<input name="password" type="password" required autoComplete="current-password" /></label>
+      <label className="f">Kata laluan<PasswordInput name="password" required autoComplete="current-password" /></label>
       <div className="err" role="alert">{err}</div>
       <button className="btn" disabled={busy}>{busy ? 'Menyemak…' : 'Masuk'}</button>
     </form>

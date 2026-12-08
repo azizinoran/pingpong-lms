@@ -6,7 +6,7 @@ import { post } from '@/components/api';
 type S = { id: string; nama: string; matrik: string; kumpulan: string; pin: string; last: string | null; locked: boolean };
 
 function parseRows(text: string) {
-  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  return text.replace(/^\ufeff/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
     .map(l => l.split(l.includes('\t') ? '\t' : l.includes(';') ? ';' : ',').map(c => c.trim().replace(/^"|"$/g, '')))
     .filter(c => !(c[0]?.toLowerCase().startsWith('nama') && (c[1] || '').toLowerCase().includes('matrik')))
     .map(c => ({ nama: c[0] || '', matrik: c[1] || '', kumpulan: c[2] || '' }))

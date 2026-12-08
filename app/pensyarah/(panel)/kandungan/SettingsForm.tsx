@@ -1,0 +1,30 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { post } from '@/components/api';
+import type { Settings } from '@/lib/coverage';
+
+export default function SettingsForm({ s }: { s: Settings }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState('');
+  return (
+    <form className="edit" style={{ marginTop: 12 }} onSubmit={async e => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      try {
+        await post('/api/admin/content', {
+          action: 'saveSettings', min_minutes: f.get('min'), coverage: Number(f.get('cov')) / 100,
+          sequential: f.get('seq') === 'on', check_minutes: f.get('chk')
+        });
+        setMsg('Tetapan disimpan.'); router.refresh();
+      } catch (x) { setMsg((x as Error).message); }
+    }}>
+      <label className="f">Minit tontonan sebelum kuiz dibuka<input name="min" type="number" min={1} max={600} defaultValue={s.min_minutes} /></label>
+      <label className="f">Peratus setiap video mesti ditonton (%)<input name="cov" type="number" min={0} max={100} defaultValue={Math.round(s.coverage * 100)} /></label>
+      <label className="f">Tanya &quot;Masih menonton?&quot; selepas (minit)<input name="chk" type="number" min={1} max={120} defaultValue={s.check_minutes} /></label>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input name="seq" type="checkbox" defaultChecked={s.sequential} style={{ width: 20, minHeight: 20 }} />Minggu seterusnya dibuka hanya selepas kuiz minggu sebelumnya dijawab</label>
+      <button className="btn">Simpan tetapan</button>
+      <p className="okmsg" role="status">{msg}</p>
+    </form>
+  );
+}

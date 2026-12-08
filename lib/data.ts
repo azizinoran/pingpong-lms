@@ -10,11 +10,12 @@ export type Video = { id: string; week: number; position: number; youtube_id: st
 export type Question = { id: string; week: number; text: string; options: string[]; correct: number; active: boolean };
 export type Student = { id: string; matrik: string; nama: string; kumpulan: string; registered: boolean; last_login: string | null; created_at: string; locked_until: string | null };
 export type ProgressRow = { student_id: string; week: number; seconds: number; videos: VideosState; updated_at: string };
-export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number };
+/** Cubaan terbaik (markah tertinggi) bagi setiap pelajar-minggu, dengan bilangan cubaan. */
+export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number; tries: number };
 
 export async function getSettings(): Promise<Settings> {
-  const [s] = await db()<Settings[]>`select min_minutes, coverage, sequential, check_minutes from settings where id = 1`;
-  return s ? { ...s, coverage: Number(s.coverage) } : { min_minutes: 60, coverage: 0.8, sequential: true, check_minutes: 15 };
+  const [s] = await db()<Settings[]>`select min_minutes, coverage, sequential, check_minutes, max_attempts from settings where id = 1`;
+  return s ? { ...s, coverage: Number(s.coverage) } : { min_minutes: 60, coverage: 0.8, sequential: true, check_minutes: 15, max_attempts: 2 };
 }
 
 export async function getWeeks(): Promise<Week[]> {
@@ -36,7 +37,10 @@ export async function getStudentState(sid: string) {
   const sql = db();
   const [p, a] = await Promise.all([
     sql<ProgressRow[]>`select * from progress where student_id = ${sid}`,
-    sql<Attempt[]>`select student_id, week, score, total, pct, submitted_at, duration_sec from quiz_attempts where student_id = ${sid}`
+    sql<Attempt[]>`select distinct on (student_id, week) student_id, week, score, total, pct, submitted_at, duration_sec,
+      (count(*) over (partition by student_id, week))::int as tries
+      from quiz_attempts where student_id = ${sid}
+      order by student_id, week, pct desc, submitted_at`
   ]);
   const progress: Record<number, ProgressRow> = {};
   p.forEach(r => { progress[r.week] = r; });
@@ -64,7 +68,10 @@ export async function getAllData() {
   const [students, progress, attempts, weeks] = await Promise.all([
     sql<Student[]>`select id, matrik, nama, kumpulan, (password_hash is not null) as registered, last_login, created_at, locked_until from students order by kumpulan, nama`,
     sql<Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[]>`select student_id, week, seconds from progress`,
-    sql<Attempt[]>`select student_id, week, score, total, pct, submitted_at, duration_sec from quiz_attempts`,
+    sql<Attempt[]>`select distinct on (student_id, week) student_id, week, score, total, pct, submitted_at, duration_sec,
+      (count(*) over (partition by student_id, week))::int as tries
+      from quiz_attempts
+      order by student_id, week, pct desc, submitted_at`,
     getWeeks()
   ]);
   return { students: [...students], progress: [...progress], attempts: [...attempts], weeks };

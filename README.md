@@ -11,12 +11,12 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 - Video dimainkan melalui embed rasmi YouTube (mod privasi `youtube-nocookie.com`), dan nama channel dipaparkan.
 - Masa hanya dikira bila video **sedang dimainkan** dan **tab dibuka**. Selepas 15 minit tanpa interaksi, video dijeda dengan soalan "Masih menonton?".
 - Kuiz dibuka bila masa tonton cukup 60 minit **dan** setiap video ditonton sekurang-kurangnya 80%.
-- Soalan dan pilihan jawapan disusun rawak. Ada pemasa, satu cubaan sahaja, dan jawapan disemak di server.
+- Soalan dan pilihan jawapan disusun rawak. Ada pemasa, bilangan cubaan boleh ditetapkan (lalai 2, markah tertinggi dikira), dan jawapan disemak di server.
 
 **Pensyarah** (`/pensyarah`)
 - **Ringkasan**: KPI kelas, graf kadar siap kuiz dan purata markah setiap minggu, taburan markah, kemajuan ikut kumpulan, serta senarai pelajar yang belum log masuk, ketinggalan, atau mempunyai purata bawah 50%.
 - **Pelajar**: import dari Excel (salin-tampal) atau CSV, jadual minit dan markah setiap minggu, status daftar setiap pelajar, eksport CSV, reset kata laluan, reset kuiz, padam pelajar.
-- **Kandungan & tetapan**: tambah, ubah, susun atau padam video YouTube; urus bank soalan; tetapkan tarikh buka minggu dan bilangan soalan kuiz; ubah syarat minit dan % tontonan.
+- **Kandungan & tetapan**: tambah, ubah, susun atau padam video YouTube; urus bank soalan; tetapkan tarikh buka minggu dan bilangan soalan kuiz; ubah syarat minit dan % tontonan, serta bilangan cubaan kuiz.
 
 Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 
@@ -30,7 +30,7 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
 4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
    *(Atau tampal `db/setup.sql` sahaja, yang menggabungkan kedua-duanya.)*
-   > Jika database dicipta dengan versi PIN yang lama, jalankan `db/migrate-01-kata-laluan.sql` sekali.
+   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` dan `db/migrate-02-cubaan-kuiz.sql` (sekali sahaja, ikut turutan).
 5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
 > Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.

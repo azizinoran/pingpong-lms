@@ -24,8 +24,10 @@ export async function POST(req: Request) {
         const min = Math.max(1, Math.min(600, Number(b.min_minutes) || 60));
         const cov = Math.max(0, Math.min(1, Number(b.coverage) || 0));
         const chk = Math.max(1, Math.min(120, Number(b.check_minutes) || 15));
-        await sql`insert into settings (id, min_minutes, coverage, sequential, check_minutes) values (1, ${min}, ${cov}, ${!!b.sequential}, ${chk})
-          on conflict (id) do update set min_minutes = excluded.min_minutes, coverage = excluded.coverage, sequential = excluded.sequential, check_minutes = excluded.check_minutes`;
+        const tries = Math.max(1, Math.min(10, Math.round(Number(b.max_attempts) || 2)));
+        await sql`insert into settings (id, min_minutes, coverage, sequential, check_minutes, max_attempts) values (1, ${min}, ${cov}, ${!!b.sequential}, ${chk}, ${tries})
+          on conflict (id) do update set min_minutes = excluded.min_minutes, coverage = excluded.coverage, sequential = excluded.sequential,
+            check_minutes = excluded.check_minutes, max_attempts = excluded.max_attempts`;
         return ok();
       }
       case 'saveWeek': {

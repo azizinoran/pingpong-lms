@@ -15,7 +15,7 @@ function parseRows(text: string) {
 
 export default function StudentsAdmin({ weeks, students, progress, attempts }: {
   weeks: number[]; students: S[];
-  progress: [string, number, number][]; attempts: [string, number, number, number, number][];
+  progress: [string, number, number][]; attempts: [string, number, number, number, number, number][];
 }) {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -26,7 +26,7 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
   const [sel, setSel] = useState<S | null>(null);
 
   const P = useMemo(() => { const m: Record<string, Record<number, number>> = {}; progress.forEach(([s, w, sec]) => { (m[s] ||= {})[w] = sec; }); return m; }, [progress]);
-  const A = useMemo(() => { const m: Record<string, Record<number, { pct: number; score: number; total: number }>> = {}; attempts.forEach(([s, w, pct, score, total]) => { (m[s] ||= {})[w] = { pct, score, total }; }); return m; }, [attempts]);
+  const A = useMemo(() => { const m: Record<string, Record<number, { pct: number; score: number; total: number; tries: number }>> = {}; attempts.forEach(([s, w, pct, score, total, tries]) => { (m[s] ||= {})[w] = { pct, score, total, tries }; }); return m; }, [attempts]);
   const groups = [...new Set(students.map(s => s.kumpulan).filter(Boolean))].sort();
   const list = students.filter(s => (!grp || s.kumpulan === grp) && (!q || (s.nama + ' ' + s.matrik + ' ' + s.kumpulan).toLowerCase().includes(q.toLowerCase())));
   const preview = parseRows(text);
@@ -89,7 +89,7 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
                   {weeks.map(w => {
                     const sec = pr[w] || 0, a = at[w];
                     if (!sec && !a) return <td key={w} className="c muted">·</td>;
-                    return <td key={w} className={'c ' + (a ? (a.pct >= 50 ? 'pass' : 'fail') : '')} title={a ? `${a.score}/${a.total}` : ''}>{a ? a.pct + '%' : '–'}<span className="m">{Math.floor(sec / 60)} min</span></td>;
+                    return <td key={w} className={'c ' + (a ? (a.pct >= 50 ? 'pass' : 'fail') : '')} title={a ? `Terbaik ${a.score}/${a.total} · ${a.tries} cubaan` : ''}>{a ? a.pct + '%' : '–'}<span className="m">{Math.floor(sec / 60)} min{a && a.tries > 1 ? ` · ${a.tries}×` : ''}</span></td>;
                   })}
                   <td className="c">{Math.floor(tot / 60)}</td>
                   <td className="c">{avg === null ? '–' : avg + '%'}</td>
@@ -135,7 +135,7 @@ function Manage({ s, weeks, attempts, busy, close, act }: {
           <div className="tools" style={{ margin: 0 }}>
             <label className="f">Reset kuiz minggu<select value={week} onChange={e => setWeek(Number(e.target.value))} style={{ width: 170 }}>
               {weeks.map(w => <option key={w} value={w}>M{w}{attempts[w] ? ` (${attempts[w].pct}%)` : ''}</option>)}</select></label>
-            <button className="btn ghost sm" disabled={busy} onClick={() => act({ action: 'resetQuiz', id: s.id, week }, `Kuiz minggu ${week} direset. Pelajar boleh menjawab semula.`)}>Reset kuiz</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => act({ action: 'resetQuiz', id: s.id, week }, `Semua cubaan kuiz minggu ${week} dipadam. Pelajar dapat semula cubaan penuh.`)}>Reset kuiz</button>
           </div>
           <hr style={{ border: 0, borderTop: '1px solid var(--line)', width: '100%' }} />
           {sure

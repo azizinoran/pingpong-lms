@@ -39,7 +39,7 @@ export function mergeVideos(a: VideosState, b: VideosState): VideosState {
   return out;
 }
 
-export type Settings = { min_minutes: number; coverage: number; sequential: boolean; check_minutes: number };
+export type Settings = { min_minutes: number; coverage: number; sequential: boolean; check_minutes: number; max_attempts: number };
 
 export function requirement(
   progress: { seconds: number; videos: VideosState } | undefined,

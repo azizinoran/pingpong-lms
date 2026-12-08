@@ -7,7 +7,7 @@ import Confirm from '@/components/Confirm';
 
 type Q = { q: string; o: string[] };
 type Review = { q: string; o: string[]; a: number; c: number };
-type Result = { score: number; total: number; pct: number; review: Review[] };
+type Result = { score: number; total: number; pct: number; review: Review[]; tries: number; best: number; maxAttempts: number };
 
 export default function QuizClient({ week, sid, title }: { week: number; sid: string; title: string }) {
   const router = useRouter();
@@ -19,6 +19,7 @@ export default function QuizClient({ week, sid, title }: { week: number; sid: st
   const [confirm, setConfirm] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
+  const [att, setAtt] = useState<{ no: number; max: number } | null>(null);
   const ansRef = useRef(ans); ansRef.current = ans;
   const sent = useRef(false);
   const end = useRef(0);
@@ -42,9 +43,10 @@ export default function QuizClient({ week, sid, title }: { week: number; sid: st
 
   useEffect(() => {
     try { setAns(JSON.parse(localStorage.getItem(akey) || '{}')); } catch { /* abaikan */ }
-    post<{ started: number; minutes: number; questions: Q[]; now: number }>('/api/quiz/start', { week })
+    post<{ started: number; minutes: number; questions: Q[]; now: number; attemptNo: number; maxAttempts: number }>('/api/quiz/start', { week })
       .then(r => {
         end.current = r.started + r.minutes * 60000 + (Date.now() - r.now);
+        setAtt({ no: r.attemptNo, max: r.maxAttempts });
         setQs(r.questions);
       })
       .catch((e: Error) => setErr(e.message));
@@ -68,7 +70,11 @@ export default function QuizClient({ week, sid, title }: { week: number; sid: st
           <div style={{ opacity: .85 }}>Kuiz Minggu {week}</div>
           <div className="num">{res.score}/{res.total}</div>
           <div style={{ fontSize: 20 }}>{res.pct}% {res.pct >= 50 ? '— syabas!' : '— ulangkaji video minggu ini ya'}</div>
-          <Link className="btn" style={{ marginTop: 16 }} href="/pelajar">Ke senarai minggu</Link>
+          <div style={{ marginTop: 8, opacity: .9 }}>Cubaan {res.tries}/{res.maxAttempts} · markah tertinggi minggu ini: <b>{res.best}%</b></div>
+          <div style={{ marginTop: 16, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link className="btn" href="/pelajar">Ke senarai minggu</Link>
+            {res.tries < res.maxAttempts && <a className="btn ghost" style={{ color: '#fff' }} href={`/pelajar/minggu/${week}`}>Ulang kaji &amp; cuba lagi ({res.maxAttempts - res.tries} cubaan lagi)</a>}
+          </div>
         </div>
         <h2 style={{ fontSize: 28, margin: '6px 0 12px' }}>Semakan jawapan</h2>
         {res.review.map((x, i) => (
@@ -92,7 +98,7 @@ export default function QuizClient({ week, sid, title }: { week: number; sid: st
   return (
     <>
       <div className="quizbar">
-        <div><b>Kuiz Minggu {week}: {title}</b><div style={{ fontSize: 14, opacity: .85 }}>{qs.length} soalan · satu cubaan</div></div>
+        <div><b>Kuiz Minggu {week}: {title}</b><div style={{ fontSize: 14, opacity: .85 }}>{qs.length} soalan{att ? ` · cubaan ${att.no}/${att.max}` : ''}</div></div>
         <div className={'num' + (left !== null && left < 60 ? ' warn' : '')} aria-live="off">{left === null ? '--:--' : fmt(left)}</div>
       </div>
       <form onSubmit={e => { e.preventDefault(); setConfirm(true); }}>

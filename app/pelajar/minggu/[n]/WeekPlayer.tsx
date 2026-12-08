@@ -27,7 +27,7 @@ function loadYT(): Promise<any> {
 
 export default function WeekPlayer({ week, sid, videos, initial, settings, attempt, quizMinutes, quizCount }: {
   week: number; sid: string; videos: V[]; initial: Prog; settings: Settings;
-  attempt: { score: number; total: number; pct: number } | null; quizMinutes: number; quizCount: number;
+  attempt: { score: number; total: number; pct: number; tries: number } | null; quizMinutes: number; quizCount: number;
 }) {
   const router = useRouter();
   const key = `pp:${sid}:${week}`;
@@ -156,6 +156,7 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
   const f = Math.min(1, req.secs / req.need), C = 2 * Math.PI * 76;
   const low = req.covs.filter(c => c < settings.coverage).length;
   const v = videos[curI];
+  const used = attempt?.tries || 0, left = settings.max_attempts - used;
 
   if (!videos.length) return <p className="muted">Tiada video untuk minggu ini lagi.</p>;
 
@@ -194,14 +195,16 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
           <li className={req.timeOk ? 'ok' : ''}><i /><span>Tonton sekurang-kurangnya {req.need / 60} minit{req.timeOk ? '' : ` (baki ${fmt(req.need - req.secs)})`}</span></li>
           <li className={req.vidOk ? 'ok' : ''}><i /><span>Setiap video ditonton {Math.round(settings.coverage * 100)}%{req.vidOk ? '' : ` (${low} video lagi)`}</span></li>
         </ul>
-        {attempt
-          ? <div className="chip ok" style={{ marginBottom: 12 }}>Kuiz selesai · {attempt.score}/{attempt.total} ({attempt.pct}%)</div>
-          : <button className="btn" disabled={!req.ok} onClick={() => setModal('quiz')}>{req.ok ? 'Mula kuiz' : 'Kuiz dikunci'}</button>}
+        {attempt && <div className="chip ok" style={{ marginBottom: 12 }}>Markah tertinggi · {attempt.score}/{attempt.total} ({attempt.pct}%)</div>}
+        {left > 0
+          ? <button className={'btn' + (attempt ? ' ghost' : '')} disabled={!req.ok} onClick={() => setModal('quiz')}>
+              {!req.ok ? 'Kuiz dikunci' : attempt ? `Cuba lagi (cubaan ${used + 1}/${settings.max_attempts})` : `Mula kuiz (cubaan 1/${settings.max_attempts})`}</button>
+          : <p className="muted" style={{ margin: 0, fontSize: 14 }}>Semua {settings.max_attempts} cubaan telah digunakan.</p>}
         <p className="note">Masa dikira hanya bila video sedang dimainkan dan tab ini dibuka. Video boleh diulang tonton untuk mencukupkan masa.</p>
       </aside>
 
       {modal === 'quiz' && <Confirm title="Mula kuiz?" okText="Mula"
-        msg={`${quizCount} soalan, ${quizMinutes} minit dan hanya SATU cubaan. Pastikan sambungan internet stabil.`}
+        msg={`${quizCount} soalan, ${quizMinutes} minit. Ini cubaan ${used + 1} daripada ${settings.max_attempts}; markah tertinggi akan dikira. Pastikan sambungan internet stabil.`}
         onCancel={() => setModal(null)}
         onOk={async () => { setModal(null); await sync(); router.push(`/pelajar/kuiz/${week}`); }} />}
       {modal === 'still' && <Confirm title="Masih menonton?" okText="Teruskan"

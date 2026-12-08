@@ -9,7 +9,8 @@ create table if not exists settings (
   min_minutes int not null default 60,
   coverage numeric not null default 0.8,
   sequential boolean not null default true,
-  check_minutes int not null default 15
+  check_minutes int not null default 15,
+  max_attempts int not null default 2
 );
 insert into settings (id) values (1) on conflict do nothing;
 
@@ -85,5 +86,6 @@ create table if not exists quiz_attempts (
   answers jsonb not null default '[]'::jsonb,
   duration_sec int not null default 0,
   submitted_at timestamptz not null default now(),
-  unique (student_id, week)
+  attempt_no int not null default 1,
+  unique (student_id, week, attempt_no)
 );

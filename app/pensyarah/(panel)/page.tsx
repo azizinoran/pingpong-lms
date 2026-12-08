@@ -54,7 +54,7 @@ export default async function Dashboard() {
       <div className="pagehead">
         <div>
           <h1>{started.length} daripada {N} pelajar sudah mula belajar</h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Data terkini daripada Supabase · {new Date().toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' })}</p>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Data terkini · {new Date().toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' })}</p>
         </div>
         <a className="btn ghost" href="/api/admin/export">Muat turun CSV</a>
       </div>

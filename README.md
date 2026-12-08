@@ -1,7 +1,7 @@
 # PingPong LMS PMM
 
 LMS pingpong untuk 14 minggu. Pelajar menonton video YouTube, sistem menjejak masa tonton, dan kuiz dibuka selepas 1 jam tontonan. Pensyarah ada dashboard lengkap.
-Dibina dengan **Next.js 15 + Supabase**, dan di-deploy di **Vercel**.
+Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 
 ## Ciri utama
 
@@ -23,15 +23,14 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 
 ## Pemasangan
 
-### 1. Supabase: cipta jadual dan isi kandungan
-1. Buka projek Supabase anda, kemudian pilih **SQL Editor → New query**.
-2. Tampal kandungan `supabase/schema.sql` dan tekan **Run**.
-3. Buat query baharu, tampal kandungan `supabase/seed.sql` dan tekan **Run**.
-4. Buka **Project Settings → API** dan salin dua nilai ini:
-   - **Project URL**
-   - **service_role key** (di bawah *Project API keys*). Kunci ini **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
+### 1. Neon: cipta jadual dan isi kandungan
+1. Daftar di <https://neon.tech> dan cipta projek baharu (region **AWS Asia Pacific (Singapore)**).
+2. Dalam Neon Console, buka **SQL Editor**.
+3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
+4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
+5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
-> Semua jadual dikunci dengan Row Level Security tanpa sebarang polisi. Ini bermakna hanya server Next.js (melalui service role) boleh membaca dan menulis. Pelayar pelajar tidak boleh mengakses database secara terus.
+> Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.
 
 ### 2. Vercel: deploy
 1. Buka <https://vercel.com/new> dan **Import** repo `azizinoran/pingpong-lms`.
@@ -39,8 +38,7 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 
 | Nama | Nilai |
 |---|---|
-| `SUPABASE_URL` | Project URL dari Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role key |
+| `DATABASE_URL` | Connection string Neon (pooled) |
 | `SESSION_SECRET` | Rentetan rawak, sekurang-kurangnya 32 aksara |
 | `ADMIN_PASSWORD` | Kata laluan untuk papan pensyarah |
 
@@ -69,7 +67,7 @@ app/
   pensyarah/login                 log masuk pensyarah
   pensyarah/(panel)/              ringkasan, pelajar, kandungan
   api/                            auth, progress, quiz, admin/*
-lib/                              db (Supabase server), sesi JWT, logik kuiz & liputan video
-supabase/schema.sql, seed.sql     skema & kandungan awal
+lib/                              db (postgres.js → Neon), sesi JWT, logik kuiz & liputan video
+db/schema.sql, seed.sql           skema & kandungan awal
 middleware.ts                     lindungi /pelajar, /pensyarah, /api/admin
 ```

@@ -1,21 +1,29 @@
 import 'server-only';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import postgres from 'postgres';
 
-let client: SupabaseClient | null = null;
+type Sql = ReturnType<typeof postgres>;
+const g = globalThis as unknown as { __ppSql?: Sql };
 
-/** Klien Supabase sisi server (service role). Jangan import dalam komponen klien. */
-export function db() {
-  if (!client) {
-    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) throw new Error('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum ditetapkan.');
-    client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const isoTs = { to: 1184, from: [1114, 1184], serialize: (x: unknown) => x, parse: (x: string) => new Date(x).toISOString() };
+const rawDate = { to: 1082, from: [1082], serialize: (x: unknown) => x, parse: (x: string) => x };
+
+/** Sambungan PostgreSQL (Neon). Hanya untuk kod server. */
+export function db(): Sql {
+  if (!g.__ppSql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error('DATABASE_URL belum ditetapkan.');
+    const local = /@(localhost|127\.0\.0\.1)|host=\//.test(url);
+    g.__ppSql = postgres(url, {
+      max: 1,                 // sesuai untuk fungsi serverless Vercel
+      prepare: false,         // serasi dengan pooler Neon (PgBouncer)
+      idle_timeout: 20,
+      connect_timeout: 15,
+      ssl: local ? false : 'require',
+      types: { isoTs, rawDate } as never
+    });
   }
-  return client;
+  return g.__ppSql;
 }
 
-/** Buang ralat Supabase sebagai Error biasa. */
-export function must<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
+/** Kod ralat unik PostgreSQL. */
+export const isUnique = (e: unknown) => (e as { code?: string })?.code === '23505';

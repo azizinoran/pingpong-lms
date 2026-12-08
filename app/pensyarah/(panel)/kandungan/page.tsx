@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { db, must } from '@/lib/db';
+import { db } from '@/lib/db';
 import { getSettings, getWeeks } from '@/lib/data';
 import SettingsForm from './SettingsForm';
 
@@ -8,11 +8,10 @@ export const dynamic = 'force-dynamic';
 export default async function ContentHome() {
   const [weeks, settings, vids, qs] = await Promise.all([
     getWeeks(), getSettings(),
-    db().from('videos').select('week,duration_sec'),
-    db().from('questions').select('week,active')
+    db()<{ week: number; duration_sec: number }[]>`select week, duration_sec from videos`,
+    db()<{ week: number; active: boolean }[]>`select week, active from questions`
   ]);
-  const V = must(vids) as { week: number; duration_sec: number }[];
-  const Q = must(qs) as { week: number; active: boolean }[];
+  const V = [...vids], Q = [...qs];
   return (
     <>
       <div className="pagehead"><div><h1>Kandungan & tetapan</h1><p className="muted" style={{ margin: '6px 0 0' }}>Ubah video YouTube, soalan kuiz dan peraturan tontonan. Perubahan terus berkuat kuasa.</p></div></div>

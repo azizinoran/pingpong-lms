@@ -1,4 +1,4 @@
-import { db, must } from '@/lib/db';
+import { db } from '@/lib/db';
 import { body, handle, ok } from '@/lib/api';
 import { HttpError, requireAdmin } from '@/lib/session';
 
@@ -18,67 +18,66 @@ export async function POST(req: Request) {
   return handle(async () => {
     await requireAdmin();
     const b = await body<B>(req);
-    const sb = db();
+    const sql = db();
     switch (b.action) {
       case 'saveSettings': {
-        const row = {
-          id: 1,
-          min_minutes: Math.max(1, Math.min(600, Number(b.min_minutes) || 60)),
-          coverage: Math.max(0, Math.min(1, Number(b.coverage) || 0)),
-          sequential: !!b.sequential,
-          check_minutes: Math.max(1, Math.min(120, Number(b.check_minutes) || 15))
-        };
-        must(await sb.from('settings').upsert(row));
+        const min = Math.max(1, Math.min(600, Number(b.min_minutes) || 60));
+        const cov = Math.max(0, Math.min(1, Number(b.coverage) || 0));
+        const chk = Math.max(1, Math.min(120, Number(b.check_minutes) || 15));
+        await sql`insert into settings (id, min_minutes, coverage, sequential, check_minutes) values (1, ${min}, ${cov}, ${!!b.sequential}, ${chk})
+          on conflict (id) do update set min_minutes = excluded.min_minutes, coverage = excluded.coverage, sequential = excluded.sequential, check_minutes = excluded.check_minutes`;
         return ok();
       }
       case 'saveWeek': {
-        const from = String(b.quiz_from ?? '').split(/[,\s]+/).map(Number).filter(n => n >= 1 && n <= 14);
-        must(await sb.from('weeks').update({
-          title: str(b.title, 120) || 'Minggu ' + b.n, summary: str(b.summary, 500),
-          quiz_count: Math.max(1, Math.min(100, Number(b.quiz_count) || 10)),
-          quiz_minutes: Math.max(1, Math.min(180, Number(b.quiz_minutes) || 10)),
-          quiz_from: from.length ? from : [wk(b.n)],
-          opens_at: b.opens_at ? str(b.opens_at, 10) : null
-        }).eq('n', wk(b.n)));
+        const n = wk(b.n);
+        const from = String(b.quiz_from ?? '').split(/[,\s]+/).map(Number).filter(x => x >= 1 && x <= 14);
+        await sql`update weeks set title = ${str(b.title, 120) || 'Minggu ' + n}, summary = ${str(b.summary, 500)},
+          quiz_count = ${Math.max(1, Math.min(100, Number(b.quiz_count) || 10))},
+          quiz_minutes = ${Math.max(1, Math.min(180, Number(b.quiz_minutes) || 10))},
+          quiz_from = ${'{' + (from.length ? from : [n]).join(',') + '}'}::int[],
+          opens_at = ${b.opens_at ? str(b.opens_at, 10) : null}::date
+          where n = ${n}`;
         return ok();
       }
       case 'saveVideo': {
         const id = youtubeId(str(b.youtube, 200));
         if (!id) throw new HttpError(400, 'Pautan atau ID YouTube tidak sah.');
-        const row = { youtube_id: id, title: str(b.title, 200) || id, channel: str(b.channel, 120), duration_sec: Math.max(0, Math.round(Number(b.duration_sec) || 0)) };
-        if (b.id) must(await sb.from('videos').update(row).eq('id', b.id));
+        const title = str(b.title, 200) || id, channel = str(b.channel, 120), dur = Math.max(0, Math.round(Number(b.duration_sec) || 0));
+        if (b.id) await sql`update videos set youtube_id = ${id}, title = ${title}, channel = ${channel}, duration_sec = ${dur} where id = ${String(b.id)}`;
         else {
           const w = wk(b.week);
-          const last = must(await sb.from('videos').select('position').eq('week', w).order('position', { ascending: false }).limit(1)) as { position: number }[];
-          must(await sb.from('videos').insert({ ...row, week: w, position: (last[0]?.position ?? -1) + 1 }));
+          await sql`insert into videos (week, position, youtube_id, title, channel, duration_sec)
+            values (${w}, (select coalesce(max(position), -1) + 1 from videos where week = ${w}), ${id}, ${title}, ${channel}, ${dur})`;
         }
         return ok();
       }
       case 'deleteVideo':
-        must(await sb.from('videos').delete().eq('id', b.id));
+        await sql`delete from videos where id = ${String(b.id)}`;
         return ok();
       case 'moveVideo': {
         const w = wk(b.week);
-        const list = must(await sb.from('videos').select('id,position').eq('week', w).order('position')) as { id: string; position: number }[];
+        const list = [...await sql<{ id: string; position: number }[]>`select id, position from videos where week = ${w} order by position`];
         const i = list.findIndex(v => v.id === b.id), j = i + (b.dir === 'up' ? -1 : 1);
         if (i < 0 || j < 0 || j >= list.length) return ok();
         [list[i], list[j]] = [list[j], list[i]];
-        for (let k = 0; k < list.length; k++) if (list[k].position !== k) await sb.from('videos').update({ position: k }).eq('id', list[k].id);
+        await sql.begin(async tx => {
+          for (let k = 0; k < list.length; k++) if (list[k].position !== k) await tx`update videos set position = ${k} where id = ${list[k].id}`;
+        });
         return ok();
       }
       case 'saveQuestion': {
-        const options = (Array.isArray(b.options) ? b.options : []).map((o: unknown) => str(o, 300)).filter(Boolean);
-        const correct = Number(b.correct);
-        if (!str(b.text, 1000)) throw new HttpError(400, 'Soalan kosong.');
+        const options: string[] = (Array.isArray(b.options) ? b.options : []).map((o: unknown) => str(o, 300)).filter(Boolean);
+        const correct = Number(b.correct), text = str(b.text, 1000);
+        if (!text) throw new HttpError(400, 'Soalan kosong.');
         if (options.length < 2) throw new HttpError(400, 'Sekurang-kurangnya 2 pilihan jawapan.');
         if (!(correct >= 0 && correct < options.length)) throw new HttpError(400, 'Pilih jawapan yang betul.');
-        const row = { text: str(b.text, 1000), options, correct, active: b.active !== false };
-        if (b.id) must(await sb.from('questions').update(row).eq('id', b.id));
-        else must(await sb.from('questions').insert({ ...row, week: wk(b.week) }));
+        const active = b.active !== false;
+        if (b.id) await sql`update questions set text = ${text}, options = ${options}::text[], correct = ${correct}, active = ${active} where id = ${String(b.id)}`;
+        else await sql`insert into questions (week, text, options, correct, active) values (${wk(b.week)}, ${text}, ${options}::text[], ${correct}, ${active})`;
         return ok();
       }
       case 'deleteQuestion':
-        must(await sb.from('questions').delete().eq('id', b.id));
+        await sql`delete from questions where id = ${String(b.id)}`;
         return ok();
       default:
         throw new HttpError(400, 'Tindakan tidak dikenali');

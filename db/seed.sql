@@ -1,5 +1,5 @@
 -- Kandungan awal: 14 minggu, 81 video, 120 soalan
--- Jalankan SELEPAS schema.sql
+-- Jalankan SELEPAS schema.sql (Neon Console → SQL Editor)
 
 insert into weeks (n,title,summary,quiz_count,quiz_minutes,quiz_from) values
 (1,'Pengenalan Pingpong','Sejarah ringkas, peralatan (bet, bola, meja, jaring) dan pukulan asas.',10,10,array[1]),

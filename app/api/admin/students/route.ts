@@ -1,5 +1,5 @@
 import { randomInt } from 'crypto';
-import { db, must } from '@/lib/db';
+import { db } from '@/lib/db';
 import { body, handle, normMatrik, ok } from '@/lib/api';
 import { HttpError, requireAdmin } from '@/lib/session';
 
@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   return handle(async () => {
     await requireAdmin();
     const b = await body<Body>(req);
-    const sb = db();
+    const sql = db();
+    const id = String(b.id || '');
     switch (b.action) {
       case 'import': {
         const rows = (b.rows || []).map(r => ({
@@ -25,43 +26,42 @@ export async function POST(req: Request) {
         })).filter(r => r.nama && r.matrik);
         if (!rows.length) throw new HttpError(400, 'Tiada baris sah. Format: Nama, Matrik, Kumpulan');
         if (rows.length > 500) throw new HttpError(400, 'Maksimum 500 pelajar setiap import.');
-        const existing = must(await sb.from('students').select('matrik').in('matrik', rows.map(r => r.matrik))) as { matrik: string }[];
+        const existing = await sql<{ matrik: string }[]>`select matrik from students where matrik in ${sql(rows.map(r => r.matrik))}`;
         const have = new Set(existing.map(e => e.matrik));
         const seen = new Set<string>();
         const fresh = rows.filter(r => !have.has(r.matrik) && !seen.has(r.matrik) && seen.add(r.matrik)).map(r => ({ ...r, pin: newPin() }));
-        if (fresh.length) must(await sb.from('students').insert(fresh));
-        for (const r of rows.filter(r => have.has(r.matrik))) {
-          await sb.from('students').update({ nama: r.nama, kumpulan: r.kumpulan }).eq('matrik', r.matrik);
-        }
-        return ok({ created: fresh.length, updated: rows.filter(r => have.has(r.matrik)).length });
+        const upd = rows.filter(r => have.has(r.matrik));
+        await sql.begin(async tx => {
+          if (fresh.length) await tx`insert into students ${tx(fresh, 'nama', 'matrik', 'kumpulan', 'pin')}`;
+          for (const r of upd) await tx`update students set nama = ${r.nama}, kumpulan = ${r.kumpulan} where matrik = ${r.matrik}`;
+        });
+        return ok({ created: fresh.length, updated: upd.length });
       }
       case 'resetPin': {
         const pin = newPin();
-        must(await sb.from('students').update({ pin, failed_attempts: 0, locked_until: null }).eq('id', b.id!));
+        await sql`update students set pin = ${pin}, failed_attempts = 0, locked_until = null where id = ${id}`;
         return ok({ pin });
       }
       case 'resetAllPins': {
-        const all = must(await sb.from('students').select('id')) as { id: string }[];
-        for (const s of all) await sb.from('students').update({ pin: newPin(), failed_attempts: 0, locked_until: null }).eq('id', s.id);
+        const all = await sql<{ id: string }[]>`select id from students`;
+        await sql.begin(async tx => {
+          for (const s of all) await tx`update students set pin = ${newPin()}, failed_attempts = 0, locked_until = null where id = ${s.id}`;
+        });
         return ok({ count: all.length });
       }
-      case 'update': {
-        must(await sb.from('students').update({
-          nama: String(b.nama ?? '').trim().slice(0, 100), kumpulan: String(b.kumpulan ?? '').trim().slice(0, 40)
-        }).eq('id', b.id!));
+      case 'update':
+        await sql`update students set nama = ${String(b.nama ?? '').trim().slice(0, 100)}, kumpulan = ${String(b.kumpulan ?? '').trim().slice(0, 40)} where id = ${id}`;
         return ok();
-      }
       case 'resetQuiz': {
         const w = Number(b.week);
         if (!(w >= 1 && w <= 14)) throw new HttpError(400, 'Minggu tidak sah');
-        await sb.from('quiz_attempts').delete().eq('student_id', b.id!).eq('week', w);
-        await sb.from('quiz_sessions').delete().eq('student_id', b.id!).eq('week', w);
+        await sql`delete from quiz_attempts where student_id = ${id} and week = ${w}`;
+        await sql`delete from quiz_sessions where student_id = ${id} and week = ${w}`;
         return ok();
       }
-      case 'delete': {
-        must(await sb.from('students').delete().eq('id', b.id!));
+      case 'delete':
+        await sql`delete from students where id = ${id}`;
         return ok();
-      }
       default:
         throw new HttpError(400, 'Tindakan tidak dikenali');
     }

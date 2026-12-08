@@ -1,16 +1,18 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { db, must } from '@/lib/db';
+import { db } from '@/lib/db';
 import PrintButton from './PrintButton';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Slips({ searchParams }: { searchParams: Promise<{ kumpulan?: string }> }) {
   const { kumpulan } = await searchParams;
-  let q = db().from('students').select('nama,matrik,kumpulan,pin').order('kumpulan').order('nama');
-  if (kumpulan) q = q.eq('kumpulan', kumpulan);
   const host = (await headers()).get('host') || '';
-  const list = must(await q) as { nama: string; matrik: string; kumpulan: string; pin: string }[];
+  const sql = db();
+  type R = { nama: string; matrik: string; kumpulan: string; pin: string };
+  const list = kumpulan
+    ? await sql<R[]>`select nama, matrik, kumpulan, pin from students where kumpulan = ${kumpulan} order by nama`
+    : await sql<R[]>`select nama, matrik, kumpulan, pin from students order by kumpulan, nama`;
   return (
     <>
       <div className="pagehead noprint">

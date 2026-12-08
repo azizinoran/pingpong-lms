@@ -1,5 +1,5 @@
 import 'server-only';
-import { db, must } from './db';
+import { db } from './db';
 import { Settings, VideosState } from './coverage';
 
 export type Week = {
@@ -13,29 +13,35 @@ export type ProgressRow = { student_id: string; week: number; seconds: number; v
 export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number };
 
 export async function getSettings(): Promise<Settings> {
-  const s = must(await db().from('settings').select('*').eq('id', 1).maybeSingle()) as Settings | null;
+  const [s] = await db()<Settings[]>`select min_minutes, coverage, sequential, check_minutes from settings where id = 1`;
   return s ? { ...s, coverage: Number(s.coverage) } : { min_minutes: 60, coverage: 0.8, sequential: true, check_minutes: 15 };
 }
 
 export async function getWeeks(): Promise<Week[]> {
-  return must(await db().from('weeks').select('*').order('n')) as Week[];
+  return db()<Week[]>`select n, title, summary, quiz_count, quiz_minutes, quiz_from, opens_at from weeks order by n`;
 }
 
 export async function getVideos(week?: number): Promise<Video[]> {
-  let q = db().from('videos').select('*').order('week').order('position');
-  if (week) q = q.eq('week', week);
-  return must(await q) as Video[];
+  const sql = db();
+  return week
+    ? sql<Video[]>`select * from videos where week = ${week} order by position`
+    : sql<Video[]>`select * from videos order by week, position`;
+}
+
+export async function getQuestions(week: number): Promise<Question[]> {
+  return db()<Question[]>`select id, week, text, options, correct, active from questions where week = ${week} order by created_at`;
 }
 
 export async function getStudentState(sid: string) {
+  const sql = db();
   const [p, a] = await Promise.all([
-    db().from('progress').select('*').eq('student_id', sid),
-    db().from('quiz_attempts').select('student_id,week,score,total,pct,submitted_at,duration_sec').eq('student_id', sid)
+    sql<ProgressRow[]>`select * from progress where student_id = ${sid}`,
+    sql<Attempt[]>`select student_id, week, score, total, pct, submitted_at, duration_sec from quiz_attempts where student_id = ${sid}`
   ]);
   const progress: Record<number, ProgressRow> = {};
-  (must(p) as ProgressRow[]).forEach(r => { progress[r.week] = r; });
+  p.forEach(r => { progress[r.week] = r; });
   const attempts: Record<number, Attempt> = {};
-  (must(a) as Attempt[]).forEach(r => { attempts[r.week] = r; });
+  a.forEach(r => { attempts[r.week] = r; });
   return { progress, attempts };
 }
 
@@ -54,18 +60,12 @@ export function unlocked(w: Week, attempts: Record<number, Attempt>, s: Settings
 }
 
 export async function getAllData() {
-  const [students, progress, attempts, weeks, videos] = await Promise.all([
-    db().from('students').select('id,matrik,nama,kumpulan,pin,last_login,created_at,locked_until').order('kumpulan').order('nama'),
-    db().from('progress').select('student_id,week,seconds'),
-    db().from('quiz_attempts').select('student_id,week,score,total,pct,submitted_at,duration_sec'),
-    getWeeks(),
-    db().from('videos').select('week')
+  const sql = db();
+  const [students, progress, attempts, weeks] = await Promise.all([
+    sql<Student[]>`select id, matrik, nama, kumpulan, pin, last_login, created_at, locked_until from students order by kumpulan, nama`,
+    sql<Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[]>`select student_id, week, seconds from progress`,
+    sql<Attempt[]>`select student_id, week, score, total, pct, submitted_at, duration_sec from quiz_attempts`,
+    getWeeks()
   ]);
-  return {
-    students: must(students) as Student[],
-    progress: must(progress) as Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[],
-    attempts: must(attempts) as Attempt[],
-    weeks,
-    videoCount: (must(videos) as { week: number }[]).reduce<Record<number, number>>((m, v) => { m[v.week] = (m[v.week] || 0) + 1; return m; }, {})
-  };
+  return { students: [...students], progress: [...progress], attempts: [...attempts], weeks };
 }

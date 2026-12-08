@@ -1,11 +1,12 @@
 import 'server-only';
 import { randomInt } from 'crypto';
-import { db, must } from './db';
+import { db, isUnique } from './db';
 import { HttpError } from './session';
 import { getSettings, getStudentState, getVideos, getWeeks, Question, unlocked } from './data';
 import { requirement } from './coverage';
 
 type Item = { id: string; p: number[] };
+type Sess = { started_at: string; items: Item[] };
 const GRACE_MS = 2 * 60 * 1000;
 
 function shuffle<T>(a: T[]) {
@@ -14,9 +15,9 @@ function shuffle<T>(a: T[]) {
 }
 
 async function loadQuestions(ids: string[]) {
-  const rows = must(await db().from('questions').select('*').in('id', ids)) as Question[];
-  const map = new Map(rows.map(q => [q.id, q]));
-  return map;
+  if (!ids.length) return new Map<string, Question>();
+  const rows = await db()<Question[]>`select id, week, text, options, correct, active from questions where id in ${db()(ids)}`;
+  return new Map(rows.map(q => [q.id, q]));
 }
 
 function render(items: Item[], map: Map<string, Question>) {
@@ -26,7 +27,13 @@ function render(items: Item[], map: Map<string, Question>) {
   });
 }
 
+async function getSession(sid: string, week: number) {
+  const [s] = await db()<Sess[]>`select started_at, items from quiz_sessions where student_id = ${sid} and week = ${week}`;
+  return s || null;
+}
+
 async function record(sid: string, week: number, items: Item[], answers: unknown[], startedAt: number) {
+  const sql = db();
   const map = await loadQuestions(items.map(i => i.id));
   const valid = items.filter(it => map.has(it.id));
   let score = 0;
@@ -39,19 +46,20 @@ async function record(sid: string, week: number, items: Item[], answers: unknown
   });
   const total = valid.length || 1;
   const pct = Math.round((score / total) * 100);
-  const ins = await db().from('quiz_attempts').insert({
-    student_id: sid, week, score, total, pct,
-    answers: answers.slice(0, total), duration_sec: Math.round((Date.now() - startedAt) / 1000)
-  });
-  if (ins.error) {
-    if (ins.error.code === '23505') throw new HttpError(409, 'Kuiz minggu ini sudah dijawab.');
-    throw new Error(ins.error.message);
+  const dur = Math.round((Date.now() - startedAt) / 1000);
+  try {
+    await sql`insert into quiz_attempts (student_id, week, score, total, pct, answers, duration_sec)
+      values (${sid}, ${week}, ${score}, ${total}, ${pct}, ${sql.json(answers.slice(0, total) as never)}, ${dur})`;
+  } catch (e) {
+    if (isUnique(e)) throw new HttpError(409, 'Kuiz minggu ini sudah dijawab.');
+    throw e;
   }
-  await db().from('quiz_sessions').delete().eq('student_id', sid).eq('week', week);
+  await sql`delete from quiz_sessions where student_id = ${sid} and week = ${week}`;
   return { score, total, pct, review };
 }
 
-export async function startQuiz(sid: string, week: number) {
+export async function startQuiz(sid: string, week: number): Promise<{ started: number; minutes: number; questions: { q: string; o: string[] }[]; now: number }> {
+  const sql = db();
   const [weeks, settings, state] = await Promise.all([getWeeks(), getSettings(), getStudentState(sid)]);
   const w = weeks.find(x => x.n === week);
   if (!w) throw new HttpError(404, 'Minggu tidak wujud');
@@ -61,8 +69,7 @@ export async function startQuiz(sid: string, week: number) {
   const req = requirement(state.progress[week], await getVideos(week), settings);
   if (!req.ok) throw new HttpError(403, 'Syarat tontonan belum dipenuhi.');
 
-  const existing = must(await db().from('quiz_sessions').select('*').eq('student_id', sid).eq('week', week).maybeSingle()) as
-    { started_at: string; items: Item[] } | null;
+  const existing = await getSession(sid, week);
   if (existing) {
     const started = new Date(existing.started_at).getTime();
     if (Date.now() > started + w.quiz_minutes * 60000 + GRACE_MS) {
@@ -73,23 +80,24 @@ export async function startQuiz(sid: string, week: number) {
     return { started, minutes: w.quiz_minutes, questions: render(existing.items, map), now: Date.now() };
   }
 
-  const pool = must(await db().from('questions').select('*').in('week', w.quiz_from).eq('active', true)) as Question[];
+  const pool = await sql<Question[]>`select id, week, text, options, correct, active from questions
+    where week in ${sql(w.quiz_from)} and active = true`;
   if (!pool.length) throw new HttpError(500, 'Tiada soalan aktif untuk kuiz ini. Hubungi pensyarah.');
-  const items: Item[] = shuffle(pool).slice(0, w.quiz_count)
+  const items: Item[] = shuffle([...pool]).slice(0, w.quiz_count)
     .map(q => ({ id: q.id, p: shuffle(q.options.map((_, i) => i)) }));
   const t = Date.now();
-  const ins = await db().from('quiz_sessions').insert({ student_id: sid, week, items, started_at: new Date(t).toISOString() });
-  if (ins.error && ins.error.code !== '23505') throw new Error(ins.error.message);
-  if (ins.error) return startQuiz(sid, week); // sesi dicipta serentak di tab lain
+  const ins = await sql`insert into quiz_sessions (student_id, week, items, started_at)
+    values (${sid}, ${week}, ${sql.json(items as never)}, ${new Date(t).toISOString()})
+    on conflict (student_id, week) do nothing returning week`;
+  if (!ins.length) return startQuiz(sid, week); // sesi dicipta serentak di tab lain
   const map = new Map(pool.map(q => [q.id, q]));
   return { started: t, minutes: w.quiz_minutes, questions: render(items, map), now: Date.now() };
 }
 
 export async function submitQuiz(sid: string, week: number, answers: unknown[]) {
-  const sess = must(await db().from('quiz_sessions').select('*').eq('student_id', sid).eq('week', week).maybeSingle()) as
-    { started_at: string; items: Item[] } | null;
+  const sess = await getSession(sid, week);
   if (!sess) {
-    const done = must(await db().from('quiz_attempts').select('id').eq('student_id', sid).eq('week', week).maybeSingle());
+    const [done] = await db()`select 1 from quiz_attempts where student_id = ${sid} and week = ${week}`;
     throw new HttpError(done ? 409 : 404, done ? 'Kuiz minggu ini sudah dijawab.' : 'Sesi kuiz tidak ditemui. Sila buka kuiz semula.');
   }
   const w = (await getWeeks()).find(x => x.n === week)!;

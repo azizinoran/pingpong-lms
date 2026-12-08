@@ -1,11 +1,8 @@
 -- =========================================================
--- PingPong LMS PMM — skema Supabase
--- Jalankan dalam Supabase → SQL Editor (sekali sahaja)
--- Semua jadual dikunci dengan RLS; hanya server Next.js
--- (service role key) boleh membaca/menulis.
+-- PingPong LMS PMM — skema PostgreSQL (Neon)
+-- Jalankan dalam Neon Console → SQL Editor (sekali sahaja)
+-- Hanya server Next.js (melalui DATABASE_URL) mengakses database.
 -- =========================================================
-
-create extension if not exists pgcrypto;
 
 create table if not exists settings (
   id int primary key default 1 check (id = 1),
@@ -89,13 +86,3 @@ create table if not exists quiz_attempts (
   submitted_at timestamptz not null default now(),
   unique (student_id, week)
 );
-
-alter table settings enable row level security;
-alter table students enable row level security;
-alter table weeks enable row level security;
-alter table videos enable row level security;
-alter table questions enable row level security;
-alter table progress enable row level security;
-alter table quiz_sessions enable row level security;
-alter table quiz_attempts enable row level security;
--- Tiada polisi: anon/authenticated tidak boleh akses langsung.

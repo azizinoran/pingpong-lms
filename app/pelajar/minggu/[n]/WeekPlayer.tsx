@@ -154,7 +154,8 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
 
   const req = requirement({ seconds: prog.current.s, videos: prog.current.v }, videos.map(v => ({ youtube_id: v.id, duration_sec: v.d })), settings);
   const f = Math.min(1, req.secs / req.need), C = 2 * Math.PI * 76;
-  const low = req.covs.filter(c => c < settings.coverage).length;
+  const lowIdx = req.covs.map((c, i) => c < settings.coverage ? i : -1).filter(i => i >= 0);
+  const low = lowIdx.length;
   const v = videos[curI];
   const used = attempt?.tries || 0, left = settings.max_attempts - used;
 
@@ -176,7 +177,7 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
                 <span className="n">{i + 1}</span>
                 <span><b>{x.t}</b><small>{x.ch}{st?.x ? ' · tidak boleh dimainkan di sini, tonton di YouTube' : ''}</small>
                   <div className="bar"><i style={{ width: c + '%' }} /></div></span>
-                <span className="d">{c >= settings.coverage * 100 ? '✓ ' : ''}{fmt(st?.d || x.d)}</span>
+                <span className="d">{c >= settings.coverage * 100 ? '✓ ' : <span className="need">{c}%</span>}{fmt(st?.d || x.d)}</span>
               </button>
             );
           })}
@@ -193,14 +194,20 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
         </svg>
         <ul className="req">
           <li className={req.timeOk ? 'ok' : ''}><i /><span>Tonton sekurang-kurangnya {req.need / 60} minit{req.timeOk ? '' : ` (baki ${fmt(req.need - req.secs)})`}</span></li>
-          <li className={req.vidOk ? 'ok' : ''}><i /><span>Setiap video ditonton {Math.round(settings.coverage * 100)}%{req.vidOk ? '' : ` (${low} video lagi)`}</span></li>
+          <li className={req.vidOk ? 'ok' : ''}><i /><span>Setiap video ditonton {Math.round(settings.coverage * 100)}%{req.vidOk ? '' : <> (belum cukup: <b>video {lowIdx.map(i => i + 1).join(', ')}</b>)</>}</span></li>
         </ul>
         {attempt && <div className="chip ok" style={{ marginBottom: 12 }}>Markah tertinggi · {attempt.score}/{attempt.total} ({attempt.pct}%)</div>}
         {left > 0
           ? <button className={'btn' + (attempt ? ' ghost' : '')} disabled={!req.ok} onClick={() => setModal('quiz')}>
               {!req.ok ? 'Kuiz dikunci' : attempt ? `Cuba lagi (cubaan ${used + 1}/${settings.max_attempts})` : `Mula kuiz (cubaan 1/${settings.max_attempts})`}</button>
           : <p className="muted" style={{ margin: 0, fontSize: 14 }}>Semua {settings.max_attempts} cubaan telah digunakan.</p>}
-        <p className="note">Masa dikira hanya bila video sedang dimainkan dan tab ini dibuka. Video boleh diulang tonton untuk mencukupkan masa.</p>
+        {req.timeOk && !req.vidOk && (
+          <div className="warnbox" role="status">
+            Masa tonton sudah cukup, tetapi kuiz masih dikunci kerana <b>{low} video</b> belum ditonton {Math.round(settings.coverage * 100)}%.
+            <button className="btn sm" style={{ marginTop: 10, width: '100%' }} onClick={() => { play(lowIdx[0]); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Tonton video {lowIdx[0] + 1} sekarang</button>
+          </div>
+        )}
+        <p className="note">Masa dikira hanya bila video sedang dimainkan dan tab ini dibuka. Setiap video perlu ditonton sendiri, jadi mengulang video yang sama tidak membuka kuiz.</p>
       </aside>
 
       {modal === 'quiz' && <Confirm title="Mula kuiz?" okText="Mula"

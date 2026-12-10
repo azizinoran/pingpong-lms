@@ -158,3 +158,6 @@ td.pass{color:var(--ok);font-weight:600}td.fail{color:var(--bad);font-weight:600
 .pw button:hover{color:var(--ink)}
 .pw button:focus-visible{outline:3px solid var(--ball);outline-offset:0}
 .pw input::-ms-reveal{display:none}
+
+.warnbox{background:#fff3c4;color:#5b4300;border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:12px}
+.vid .need{display:inline-block;background:#ffedd5;color:#7c2d12;font-weight:600;font-size:12px;border-radius:99px;padding:1px 8px;margin-right:6px}

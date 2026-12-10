@@ -14,6 +14,13 @@ export function addRange(r: Range[], a: number, b: number): Range[] {
   return m;
 }
 
+/** Saat pertama yang belum ditonton (untuk sambung dari bahagian yang tertinggal). */
+export function firstGap(r?: Range[]) {
+  const rs = r || [];
+  if (!rs.length || rs[0][0] > 2) return 0;
+  return rs[0][1] + 1;
+}
+
 export const covered = (r?: Range[]) => (r || []).reduce((t, x) => t + x[1] - x[0] + 1, 0);
 
 export function coverageOf(st: VideoState | undefined, durationSec: number) {

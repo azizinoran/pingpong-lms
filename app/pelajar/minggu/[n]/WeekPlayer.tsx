@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { addRange, coverageOf, mergeVideos, requirement, Settings, VideosState } from '@/lib/coverage';
+import { addRange, coverageOf, firstGap, mergeVideos, requirement, Settings, VideosState } from '@/lib/coverage';
 import { fmt, post } from '@/components/api';
 import Confirm from '@/components/Confirm';
 
@@ -80,8 +80,13 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
     cur.current = i; setCurI(i); lastT.current = null;
     const id = videos[i]?.id;
     if (!id) return;
+    // Video yang belum cukup: mula dari bahagian pertama yang belum ditonton
+    const st = prog.current.v[id];
+    const gap = coverageOf(st, videos[i].d) < settings.coverage ? firstGap(st?.r) : 0;
+    const dur = st?.d || videos[i].d || 0;
+    const start = gap > 5 && gap < dur - 5 ? gap - 2 : 0;
     if (player.current) {
-      if (ready.current) autoplay ? player.current.loadVideoById(id) : player.current.cueVideoById(id);
+      if (ready.current) autoplay ? player.current.loadVideoById({ videoId: id, startSeconds: start }) : player.current.cueVideoById({ videoId: id, startSeconds: start });
       else pending.current = id;
       return;
     }
@@ -91,7 +96,7 @@ export default function WeekPlayer({ week, sid, videos, initial, settings, attem
       holder.current.replaceChildren(el);
       player.current = new YT.Player(el, {
         host: 'https://www.youtube-nocookie.com', videoId: id,
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start },
         events: {
           onReady: () => { ready.current = true; if (pending.current) { player.current.cueVideoById(pending.current); pending.current = null; } },
           onStateChange: (e: { data: number }) => {

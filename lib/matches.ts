@@ -110,7 +110,10 @@ async function people(tx: Tx, tid: string) {
 /** Pilih umpire: kalah mati = yang kalah di meja sama; liga = ahli kumpulan yang lapang; selain itu calon paling adil. */
 async function chooseUmpire(tx: Tx, c: Ctx, m: MRow, table: number, busy: Set<string>, P: Awaited<ReturnType<typeof people>>, soon: Set<string>) {
   const players = new Set([m.e1, m.e2].flatMap(e => { const x = e ? P.get(e) : null; return x ? [x.p1, x.p2].filter(Boolean) as string[] : []; }));
-  const bad = (sid: string) => busy.has(sid) || players.has(sid) || m.declined.includes(sid);
+  // akaun ujian dan pelajar sebenar tidak menjadi umpire bagi satu sama lain
+  const tests = new Set((await tx<{ id: string }[]>`select id from students where term_id = ${c.termId} and matrik ilike 'UJI%'`).map(r => r.id));
+  const testMatch = players.size > 0 && [...players].every(p => tests.has(p));
+  const bad = (sid: string) => busy.has(sid) || players.has(sid) || m.declined.includes(sid) || tests.has(sid) !== testMatch;
   const [ev] = await tx<{ format: string }[]>`select format from t_events where id = ${m.event_id}`;
 
   if (ev.format === 'kalah') {

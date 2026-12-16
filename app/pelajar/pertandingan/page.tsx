@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { studentTerm } from '@/lib/term';
 import { getInvites, getTours } from '@/lib/tournament';
 import TourStudent from './TourStudent';
+import { isTest } from '@/lib/tourney';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,9 +15,10 @@ export default async function TournamentPage() {
   if (!t?.is_active) return null;
   let tours: Awaited<ReturnType<typeof getTours>> = [], inv = { incoming: [], outgoing: [] } as Awaited<ReturnType<typeof getInvites>>;
   try { [tours, inv] = await Promise.all([getTours(t.id, true), getInvites(s.sid)]); } catch { /* jadual belum wujud */ }
-  const all = await db()<{ id: string; nama: string; kumpulan: string; sex: 'L' | 'P' | null }[]>`select id, nama, kumpulan, to_jsonb(students.*)->>'sex' as sex
+  const all = await db()<{ id: string; nama: string; matrik: string; kumpulan: string; sex: 'L' | 'P' | null }[]>`select id, nama, matrik, kumpulan, to_jsonb(students.*)->>'sex' as sex
     from students where term_id = ${t.id} order by nama`;
-  const mates = all.filter(m => m.id !== s.sid), meSex = all.find(m => m.id === s.sid)?.sex || null;
+  // akaun ujian hanya nampak akaun ujian; pelajar sebenar tidak nampak akaun ujian
+  const mates = all.filter(m => m.id !== s.sid && isTest(m.matrik) === isTest(s.matrik)).map(({ matrik: _m, ...x }) => x), meSex = all.find(m => m.id === s.sid)?.sex || null;
   return (
     <>
       <Link className="back" href="/pelajar">← Laman utama</Link>

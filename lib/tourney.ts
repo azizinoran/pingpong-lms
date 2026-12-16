@@ -52,6 +52,9 @@ export function eligible(g: Gender, nama: string, sex?: string | null) {
   return !x || x === g;
 }
 
+/** Akaun ujian: no. matrik bermula UJI. Diasingkan daripada pelajar sebenar dalam pertandingan. */
+export const isTest = (matrik: string) => /^UJI/i.test(matrik.trim());
+
 export const entryName = (e: Entry) => e.p2 ? `${e.p1.nama} & ${e.p2.nama}` : e.p1.nama;
 export const matchOf = (pos: number) => Math.ceil(pos / 2);
 

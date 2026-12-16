@@ -4,7 +4,7 @@ import { HttpError } from '@/lib/session';
 import { requireActiveStudent } from '@/lib/term';
 import { pickRandom } from '@/lib/tournament';
 import { finish, reassignUmpire } from '@/lib/matches';
-import { Gender, Kind, catLabel, checkSets, eligible, mixedOk } from '@/lib/tourney';
+import { Gender, Kind, catLabel, checkSets, eligible, isTest, mixedOk } from '@/lib/tourney';
 
 type B = { action?: string; event?: string; to?: string; request?: string; accept?: boolean; match?: string; sets?: unknown };
 type Ev = { id: string; tournament_id: string; kind: Kind; gender: Gender; format: string; bracket: number; pool: string[]; status: string; term_id: number; multi: boolean };
@@ -53,8 +53,8 @@ export async function POST(req: Request) {
         if (!eligible(e.gender, p.nama, p.sex)) throw new HttpError(403, `${catLabel(e.kind, e.gender)} hanya untuk pelajar ${e.gender === 'L' ? 'lelaki' : 'perempuan'}${who === 'Anda' ? '' : ` (${who})`}.`);
       };
       const nameOf = async (sid: string) => {
-        const [s] = await tx<{ nama: string; sex: string | null; term_id: number }[]>`select nama, to_jsonb(students.*)->>'sex' as sex, term_id from students where id = ${sid}`;
-        if (!s || s.term_id !== me.tid) throw new HttpError(404, 'Pelajar tidak ditemui dalam kelas ini.');
+        const [s] = await tx<{ nama: string; matrik: string; sex: string | null; term_id: number }[]>`select nama, matrik, to_jsonb(students.*)->>'sex' as sex, term_id from students where id = ${sid}`;
+        if (!s || s.term_id !== me.tid || isTest(s.matrik) !== isTest(me.matrik)) throw new HttpError(404, 'Pelajar tidak ditemui dalam kelas ini.');
         return s;
       };
       const mine = () => nameOf(me.sid);

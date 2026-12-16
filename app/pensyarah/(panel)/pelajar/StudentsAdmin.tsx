@@ -24,12 +24,18 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<S | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [askDel, setAskDel] = useState(false);
 
   const P = useMemo(() => { const m: Record<string, Record<number, number>> = {}; progress.forEach(([s, w, sec]) => { (m[s] ||= {})[w] = sec; }); return m; }, [progress]);
   const A = useMemo(() => { const m: Record<string, Record<number, { pct: number; score: number; total: number; tries: number }>> = {}; attempts.forEach(([s, w, pct, score, total, tries]) => { (m[s] ||= {})[w] = { pct, score, total, tries }; }); return m; }, [attempts]);
   const groups = [...new Set(students.map(s => s.kumpulan).filter(Boolean))].sort();
   const list = students.filter(s => (!grp || s.kumpulan === grp) && (!q || (s.nama + ' ' + s.matrik + ' ' + s.kumpulan).toLowerCase().includes(q.toLowerCase())));
   const preview = parseRows(text);
+  const pickedList = students.filter(s => picked.has(s.id));
+  const allOn = list.length > 0 && list.every(s => picked.has(s.id));
+  const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = () => setPicked(p => { const n = new Set(p); list.forEach(s => allOn ? n.delete(s.id) : n.add(s.id)); return n; });
 
   async function act(data: Record<string, unknown>, okMsg: string) {
     setBusy(true); setMsg('');
@@ -46,6 +52,22 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
           <a className="btn ghost" href="/api/admin/export">Muat turun CSV</a>
         </div>
       </div>
+
+      <section className="card" style={{ marginBottom: 12 }}>
+        <h2 style={{ fontSize: 22 }}>Tambah pelajar</h2>
+        <form className="tools" style={{ margin: '8px 0 0' }} onSubmit={async e => {
+          e.preventDefault(); const form = e.currentTarget; const f = new FormData(form);
+          const nama = String(f.get('nama') || ''), matrik = String(f.get('matrik') || '');
+          const r = await act({ action: 'add', nama, matrik, kumpulan: f.get('kumpulan') }, `${nama} (${matrik.toUpperCase()}) ditambah. Pelajar boleh pilih "Daftar kali pertama".`);
+          if (r) form.reset();
+        }}>
+          <label className="f" style={{ flex: '2 1 240px' }}>Nama penuh<input name="nama" required maxLength={100} /></label>
+          <label className="f" style={{ flex: '1 1 150px' }}>No. matrik<input name="matrik" required maxLength={30} style={{ textTransform: 'uppercase' }} /></label>
+          <label className="f" style={{ flex: '1 1 120px' }}>Kumpulan<input name="kumpulan" maxLength={40} list="grp-list" placeholder="cth: DET1A" /></label>
+          <datalist id="grp-list">{groups.map(g => <option key={g} value={g} />)}</datalist>
+          <button className="btn" disabled={busy}>Tambah</button>
+        </form>
+      </section>
 
       <details className="card" open={!students.length} style={{ marginBottom: 16 }}>
         <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: 32 }}>Import senarai pelajar</summary>
@@ -68,20 +90,25 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
       <div className="tools">
         <label className="f">Cari<input value={q} onChange={e => setQ(e.target.value)} placeholder="Nama atau matrik" style={{ width: 240 }} /></label>
         {groups.length > 0 && <label className="f">Kumpulan<select value={grp} onChange={e => setGrp(e.target.value)} style={{ width: 160 }}><option value="">Semua</option>{groups.map(g => <option key={g}>{g}</option>)}</select></label>}
+        {picked.size > 0 && <>
+          <button className="btn danger sm" disabled={busy} onClick={() => setAskDel(true)}>Padam dipilih ({picked.size})</button>
+          <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Batal pilihan</button>
+        </>}
         <span className="muted" style={{ marginLeft: 'auto' }}>{list.length} dipaparkan</span>
       </div>
       {msg && <p className={/salah|tidak|ralat|gagal/i.test(msg) ? 'err' : 'okmsg'} role="status">{msg}</p>}
 
       <div className="card scroll" style={{ padding: 8 }}>
         <table>
-          <thead><tr><th>Nama</th><th>Matrik</th><th>Kumpulan</th><th>Akaun</th><th>Log masuk</th>{weeks.map(w => <th key={w} className="c">M{w}</th>)}<th className="c">Minit</th><th className="c">Purata</th><th></th></tr></thead>
+          <thead><tr><th className="c"><input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Pilih semua yang dipaparkan" style={{ width: 18, minHeight: 18 }} /></th><th>Nama</th><th>Matrik</th><th>Kumpulan</th><th>Akaun</th><th>Log masuk</th>{weeks.map(w => <th key={w} className="c">M{w}</th>)}<th className="c">Minit</th><th className="c">Purata</th><th></th></tr></thead>
           <tbody>
             {list.map(s => {
               const pr = P[s.id] || {}, at = A[s.id] || {};
               const tot = Object.values(pr).reduce((t, x) => t + x, 0), qs = Object.values(at);
               const avg = qs.length ? Math.round(qs.reduce((t, x) => t + x.pct, 0) / qs.length) : null;
               return (
-                <tr key={s.id}>
+                <tr key={s.id} className={picked.has(s.id) ? 'picked' : ''}>
+                  <td className="c"><input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={'Pilih ' + s.nama} style={{ width: 18, minHeight: 18 }} /></td>
                   <td>{s.nama}{s.locked && <span className="chip bad" style={{ marginLeft: 6 }}>dikunci</span>}</td>
                   <td>{s.matrik}</td><td>{s.kumpulan}</td>
                   <td>{s.registered ? <span className="chip ok">Berdaftar</span> : <span className="chip">Belum daftar</span>}</td>
@@ -97,11 +124,29 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
                 </tr>
               );
             })}
-            {!list.length && <tr><td colSpan={weeks.length + 8} className="muted">Tiada pelajar.</td></tr>}
+            {!list.length && <tr><td colSpan={weeks.length + 9} className="muted">Tiada pelajar.</td></tr>}
           </tbody>
         </table>
       </div>
 
+
+      {askDel && (
+        <div className="modal" onKeyDown={e => { if (e.key === 'Escape') setAskDel(false); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="dh" style={{ maxWidth: 520 }}>
+            <h2 id="dh">Padam {pickedList.length} pelajar?</h2>
+            <p style={{ margin: '0 0 8px' }}>Semua rekod mereka (masa tonton, markah kuiz, Tunjuk Cara dan Mini Projek) akan dipadam dan <b>tidak boleh dikembalikan</b>.</p>
+            <ul className="list" style={{ maxHeight: 220, overflow: 'auto' }}>{pickedList.map(s => <li key={s.id}><span>{s.nama}</span><span className="muted">{s.matrik}</span></li>)}</ul>
+            <div className="acts">
+              <button className="btn ghost" onClick={() => setAskDel(false)}>Batal</button>
+              <button className="btn danger" disabled={busy} onClick={async () => {
+                const r = await act({ action: 'deleteMany', ids: pickedList.map(s => s.id) }, '');
+                if (r) { setMsg(`${r.count} pelajar dipadam.`); setPicked(new Set()); }
+                setAskDel(false);
+              }}>Padam {pickedList.length} pelajar</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {sel && <Manage s={sel} weeks={weeks} attempts={A[sel.id] || {}} busy={busy} close={() => setSel(null)} act={act} />}
     </>

@@ -3,6 +3,7 @@ import { getSession } from '@/lib/session';
 import { getSettings, getStudentState, getVideos, getWeeks, unlocked } from '@/lib/data';
 import { requirement } from '@/lib/coverage';
 import Court from '@/components/Court';
+import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,10 @@ export default async function StudentHome() {
   const avg = done.length ? Math.round(done.reduce((t, a) => t + a.pct, 0) / done.length) : null;
   const next = weeks.find(w => !state.attempts[w.n]);
   const first = s.nama.split(' ')[0];
+  const mine = await db()<{ assessment_id: string; total: number | null; max_total: number | null; graded_at: string | null }[]>`
+    select assessment_id, total, max_total, graded_at from submissions where student_id = ${s.sid}`;
+  const subs: Record<string, string> = { 'mini-projek': '', 'tunjuk-cara': '' };
+  mine.forEach(m => { subs[m.assessment_id] = m.graded_at ? ` · ${m.total}/${m.max_total}` : ' · ✓ dihantar'; });
 
   return (
     <>
@@ -27,9 +32,13 @@ export default async function StudentHome() {
             <div><span className="num">{done.length}/{weeks.length}</span><small>kuiz selesai</small></div>
             <div><span className="num">{avg === null ? '–' : avg + '%'}</span><small>purata markah</small></div>
           </div>
-          {next && unlocked(next, state.attempts, settings).ok && (
-            <Link className="btn" style={{ marginTop: 22 }} href={`/pelajar/minggu/${next.n}`}>Sambung Minggu {next.n}</Link>
-          )}
+          <div className="heroacts">
+            {next && unlocked(next, state.attempts, settings).ok && (
+              <Link className="btn" href={`/pelajar/minggu/${next.n}`}>Sambung Minggu {next.n}</Link>
+            )}
+            <Link className="btn ghost" href="/pelajar/mini-projek">Mini Projek{subs['mini-projek']}</Link>
+            <Link className="btn ghost" href="/pelajar/tunjuk-cara">Tunjuk Cara{subs['tunjuk-cara']}</Link>
+          </div>
         </div>
         <div><Court /></div>
       </section>

@@ -9,13 +9,15 @@ type Row = S & { best: Record<number, number>; n: Record<number, number>; done: 
 const cls = (p: number) => (p >= 80 ? 'g-a' : p >= 50 ? 'g-b' : 'g-c');
 const dt = (s: string) => new Date(s).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function Gradebook({ weeks, students, tries }: { weeks: W[]; students: S[]; tries: T[] }) {
+export default function Gradebook({ weeks, students, tries, video }: { weeks: W[]; students: S[]; tries: T[]; video: [string, string, number, number][] }) {
   const [q, setQ] = useState('');
   const [grp, setGrp] = useState('');
   const [sort, setSort] = useState<'nama' | 'matrik' | 'tinggi' | 'rendah'>('nama');
   const [weight, setWeight] = useState('');
   const [sel, setSel] = useState<Row | null>(null);
   const W = weeks.length;
+  const V = useMemo(() => { const m: Record<string, Record<string, [number, number]>> = {}; video.forEach(([a, s, t, mx]) => { (m[s] ||= {})[a] = [t, mx]; }); return m; }, [video]);
+  const vcell = (sid: string, a: string) => V[sid]?.[a];
   useEffect(() => {
     if (!sel) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
@@ -48,10 +50,12 @@ export default function Gradebook({ weeks, students, tries }: { weeks: W[]; stud
   const allAvg = answered.length ? Math.round(answered.reduce((t, r) => t + (r.avg || 0), 0) / answered.length) : null;
 
   function csv() {
-    const head = ['Bil', 'Nama', 'Matrik', 'Kumpulan', ...weeks.map(w => `M${w.n} %`), 'Kuiz dijawab', 'Purata kuiz dijawab %', `Keseluruhan % (tidak jawab = 0)`];
+    const head = ['Bil', 'Nama', 'Matrik', 'Kumpulan', ...weeks.map(w => `M${w.n} %`), 'Kuiz dijawab', 'Purata kuiz dijawab %', `Keseluruhan kuiz % (tidak jawab = 0)`, 'Tunjuk Cara', 'Mini Projek'];
     if (wt) head.push(`Markah kursus (/${wt})`);
     const body = list.map((r, i) => {
-      const a: (string | number)[] = [i + 1, r.nama, r.matrik, r.kumpulan, ...weeks.map(w => r.best[w.n] ?? ''), `${r.done}/${W}`, r.avg ?? '', r.overall];
+      const tc = vcell(r.id, 'tunjuk-cara'), mp = vcell(r.id, 'mini-projek');
+      const a: (string | number)[] = [i + 1, r.nama, r.matrik, r.kumpulan, ...weeks.map(w => r.best[w.n] ?? ''), `${r.done}/${W}`, r.avg ?? '', r.overall,
+        tc ? `${tc[0]}/${tc[1]}` : '', mp ? `${mp[0]}/${mp[1]}` : ''];
       if (wt) a.push(+(r.overall * wt / 100).toFixed(1));
       return a;
     });
@@ -66,8 +70,8 @@ export default function Gradebook({ weeks, students, tries }: { weeks: W[]; stud
     <>
       <div className="pagehead">
         <div>
-          <h1>Markah kuiz{grp ? ` · ${grp}` : ''}</h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Markah tertinggi setiap minggu. Klik nama pelajar untuk lihat semua cubaan.</p>
+          <h1>Markah{grp ? ` · ${grp}` : ''}</h1>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Kuiz: markah tertinggi setiap minggu. Tunjuk Cara & Mini Projek: markah rubrik. Klik nama pelajar untuk lihat semua cubaan kuiz.</p>
         </div>
         <div className="tools noprint" style={{ margin: 0 }}>
           <button className="btn ghost" onClick={csv}>Muat turun CSV</button>
@@ -95,6 +99,8 @@ export default function Gradebook({ weeks, students, tries }: { weeks: W[]; stud
               <th className="c" title="Purata markah bagi kuiz yang telah dijawab sahaja">Purata</th>
               <th className="c" title={`Jumlah markah ÷ ${W} minggu (kuiz yang tidak dijawab dikira 0)`}>Keseluruhan</th>
               {wt > 0 && <th className="c">Kursus /{wt}</th>}
+              <th className="c" title="Markah rubrik Tunjuk Cara">Tunjuk Cara</th>
+              <th className="c" title="Markah rubrik Mini Projek">Mini Projek</th>
             </tr>
           </thead>
           <tbody>
@@ -110,9 +116,12 @@ export default function Gradebook({ weeks, students, tries }: { weeks: W[]; stud
                 <td className="c">{r.avg === null ? '–' : r.avg + '%'}</td>
                 <td className={'c strong ' + (r.done ? cls(r.overall) : '')}>{r.overall}%</td>
                 {wt > 0 && <td className="c strong">{(r.overall * wt / 100).toFixed(1)}</td>}
+                {(['tunjuk-cara', 'mini-projek'] as const).map(k => { const v = vcell(r.id, k); return v
+                  ? <td key={k} className={'c strong ' + cls(Math.round(v[0] / v[1] * 100))}>{v[0]}<small className="muted">/{v[1]}</small></td>
+                  : <td key={k} className="c muted">–</td>; })}
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={W + 8} className="muted">Tiada pelajar.</td></tr>}
+            {!list.length && <tr><td colSpan={W + 10} className="muted">Tiada pelajar.</td></tr>}
           </tbody>
           {list.length > 0 && (
             <tfoot>
@@ -120,6 +129,8 @@ export default function Gradebook({ weeks, students, tries }: { weeks: W[]; stud
                 <td></td><td colSpan={3}><b>Purata kelas</b></td>
                 {weeks.map(w => { const a = classAvg(w.n); return <td key={w.n} className="c"><b>{a ?? '–'}</b></td>; })}
                 <td></td><td></td><td className="c"><b>{allOverall}%</b></td>{wt > 0 && <td className="c"><b>{allOverall !== null ? (allOverall * wt / 100).toFixed(1) : ''}</b></td>}
+                {(['tunjuk-cara', 'mini-projek'] as const).map(k => { const v = list.map(r => vcell(r.id, k)).filter(Boolean) as [number, number][];
+                  return <td key={k} className="c"><b>{v.length ? (v.reduce((t, x) => t + x[0], 0) / v.length).toFixed(1) : '–'}</b></td>; })}
               </tr>
             </tfoot>
           )}

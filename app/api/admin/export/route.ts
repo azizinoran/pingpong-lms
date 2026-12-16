@@ -1,13 +1,15 @@
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/session';
 import { getAllData } from '@/lib/data';
+import { adminTerm } from '@/lib/term';
 
 const cell = (x: unknown) => '"' + String(x ?? '').replace(/"/g, '""') + '"';
 
 export async function GET() {
   return handle(async () => {
     await requireAdmin();
-    const d = await getAllData();
+    const t = await adminTerm();
+    const d = await getAllData(t.id);
     const head = ['Nama', 'Matrik', 'Kumpulan', 'Log masuk terakhir'];
     d.weeks.forEach(w => head.push(`M${w.n} minit`, `M${w.n} kuiz %`));
     head.push('Jumlah minit', 'Purata kuiz %');
@@ -27,7 +29,7 @@ export async function GET() {
     return new Response('﻿' + lines.join('\r\n'), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="pingpong-lms-${new Date().toISOString().slice(0, 10)}.csv"`
+        'Content-Disposition': `attachment; filename="pingpong-lms-${t.name.replace(/[^\w-]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv"`
       }
     });
   });

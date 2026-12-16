@@ -1,10 +1,11 @@
 import { getAllData } from '@/lib/data';
 import StudentsAdmin from './StudentsAdmin';
+import { adminTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
 export default async function StudentsPage() {
-  const d = await getAllData();
+  const d = await getAllData((await adminTerm()).id);
   return <StudentsAdmin
     weeks={d.weeks.map(w => w.n)}
     students={d.students.map(s => ({ id: s.id, nama: s.nama, matrik: s.matrik, kumpulan: s.kumpulan, registered: s.registered, last: s.last_login, locked: !!(s.locked_until && new Date(s.locked_until).getTime() > Date.now()) }))}

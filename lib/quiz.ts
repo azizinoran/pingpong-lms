@@ -62,16 +62,16 @@ async function record(sid: string, week: number, items: Item[], answers: unknown
 }
 
 type StartResult = { started: number; minutes: number; questions: { q: string; o: string[] }[]; now: number; attemptNo: number; maxAttempts: number };
-export async function startQuiz(sid: string, week: number): Promise<StartResult> {
+export async function startQuiz(sid: string, week: number, tid: number): Promise<StartResult> {
   const sql = db();
-  const [weeks, settings, state] = await Promise.all([getWeeks(), getSettings(), getStudentState(sid)]);
+  const [weeks, settings, state] = await Promise.all([getWeeks(tid), getSettings(tid), getStudentState(sid)]);
   const w = weeks.find(x => x.n === week);
   if (!w) throw new HttpError(404, 'Minggu tidak wujud');
   const prev = state.attempts[week];
   if (prev && prev.tries >= settings.max_attempts) throw new HttpError(409, `Anda telah menggunakan semua ${settings.max_attempts} cubaan kuiz minggu ini.`);
   const u = unlocked(w, state.attempts, settings);
   if (!u.ok) throw new HttpError(403, u.why);
-  const req = requirement(state.progress[week], await getVideos(week), settings);
+  const req = requirement(state.progress[week], await getVideos(tid, week), settings);
   if (!req.ok) throw new HttpError(403, 'Syarat tontonan belum dipenuhi.');
 
   const existing = await getSession(sid, week);
@@ -86,7 +86,7 @@ export async function startQuiz(sid: string, week: number): Promise<StartResult>
   }
 
   const pool = await sql<Question[]>`select id, week, text, options, correct, active from questions
-    where week in ${sql(w.quiz_from)} and active = true`;
+    where term_id = ${tid} and week in ${sql(w.quiz_from)} and active = true`;
   if (!pool.length) throw new HttpError(500, 'Tiada soalan aktif untuk kuiz ini. Hubungi pensyarah.');
   const items: Item[] = shuffle([...pool]).slice(0, w.quiz_count)
     .map(q => ({ id: q.id, p: shuffle(q.options.map((_, i) => i)) }));
@@ -94,15 +94,15 @@ export async function startQuiz(sid: string, week: number): Promise<StartResult>
   const ins = await sql`insert into quiz_sessions (student_id, week, items, started_at)
     values (${sid}, ${week}, ${sql.json(items as never)}, ${new Date(t).toISOString()})
     on conflict (student_id, week) do nothing returning week`;
-  if (!ins.length) return startQuiz(sid, week); // sesi dicipta serentak di tab lain
+  if (!ins.length) return startQuiz(sid, week, tid); // sesi dicipta serentak di tab lain
   const map = new Map(pool.map(q => [q.id, q]));
   return { started: t, minutes: w.quiz_minutes, questions: render(items, map), now: Date.now(), attemptNo: (prev?.tries || 0) + 1, maxAttempts: settings.max_attempts };
 }
 
-export async function submitQuiz(sid: string, week: number, answers: unknown[]) {
+export async function submitQuiz(sid: string, week: number, answers: unknown[], tid: number) {
   const sess = await getSession(sid, week);
   if (!sess) throw new HttpError(404, 'Sesi kuiz tidak ditemui atau jawapan sudah dihantar. Sila buka semula halaman minggu ini.');
-  const [w, settings] = await Promise.all([getWeeks().then(ws => ws.find(x => x.n === week)!), getSettings()]);
+  const [w, settings] = await Promise.all([getWeeks(tid).then(ws => ws.find(x => x.n === week)!), getSettings(tid)]);
   const started = new Date(sess.started_at).getTime();
   const late = Date.now() > started + w.quiz_minutes * 60000 + GRACE_MS;
   return record(sid, week, sess.items, late ? [] : (Array.isArray(answers) ? answers : []), started, settings.max_attempts);

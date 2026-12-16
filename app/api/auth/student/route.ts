@@ -12,7 +12,8 @@ export async function POST(req: Request) {
     const b = await body<{ mode?: 'login' | 'register'; matrik?: string; password?: string; confirm?: string }>(req);
     const matrik = normMatrik(b.matrik), pw = String(b.password ?? '');
     if (!matrik || !pw) throw new HttpError(400, 'Sila isi no. matrik dan kata laluan.');
-    const [s] = await sql<Row[]>`select id, matrik, nama, password_hash, failed_attempts, locked_until from students where matrik = ${matrik}`;
+    const [s] = await sql<Row[]>`select id, matrik, nama, password_hash, failed_attempts, locked_until from students where matrik = ${matrik}
+      and term_id = (select id from terms where is_active)`;
 
     if (b.mode === 'register') {
       if (!s) throw new HttpError(404, 'No. matrik ini tiada dalam senarai kelas. Semak semula atau hubungi pensyarah.');

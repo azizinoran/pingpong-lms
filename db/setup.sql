@@ -349,3 +349,78 @@ insert into assessments (id, title, instructions, rubric) values
   ('tunjuk-cara', 'Tunjuk Cara', 'Rakam video anda menunjukkan teknik pingpong yang ditetapkan oleh pensyarah (cth. pegangan bet, stance, forehand dan backhand drive, servis). Muat naik video ke YouTube (pilih Unlisted) atau Google Drive (tetapkan "Sesiapa yang ada pautan boleh melihat"), kemudian tampal pautannya di bawah.', '{"cls": "CLS3A", "criteria": [{"id": "A", "title": "Teknik / Kaedah", "desc": "Boleh menunjukkan teknik/kaedah asas dalam melaksanakan aktiviti yang dipelajari", "max": 20, "levels": ["Sangat jelas, tepat dan sangat memuaskan", "Jelas dan memuaskan", "Jelas tetapi ada satu/dua teknik yang tidak tepat", "Kurang jelas dan ada banyak teknik yang tidak tepat", "Kurang jelas dan tidak memuaskan"]}, {"id": "B", "title": "Praktikal", "desc": "Boleh menunjukkan secara praktikal aktiviti yang dipelajari dengan betul", "max": 20, "levels": ["Tunjuk secara praktikal teknik yang betul dan berkemahiran tinggi", "Tunjuk secara praktikal teknik yang betul dan berkemahiran baik", "Tunjuk secara praktikal dengan menggunakan teknik yang satu/dua yang salah tetapi berkeyakinan", "Tunjuk secara praktikal dengan menggunakan teknik yang banyak salah dan tetapi berkeyakinan", "Tunjuk secara praktikal dengan menggunakan teknik yang salah dan tidak berkeyakinan"]}, {"id": "C", "title": "Kemahiran", "desc": "Mempamerkan kemahiran yang dipelajari untuk melaksanakan aktiviti", "max": 10, "levels": ["Kemahiran menggunakan teknik yang betul dan berkesan mengikut kriteria", "Kemahiran menggunakan teknik yang betul dan mengikut kriteria", "Kemahiran menggunakan teknik yang baik tetapi tidak mengikut kriteria", "Kemahiran menggunakan teknik yang banyak salah dan tidak mengikut kriteria", "Kemahiran tidak menggunakan sebarang teknik yang betul dan tidak mengikut kriteria"]}, {"id": "D", "title": "Daya Usaha", "desc": "Mempamerkan daya usaha dalam melaksanakan aktiviti", "max": 10, "levels": ["Mempamerkan daya usaha dengan cemerlang", "Mempamerkan daya usaha dengan baik", "Mempamerkan daya usaha dengan sederhana baik", "Mempamerkan daya usaha dengan kurang baik", "Tidak mempamerkan daya usaha"]}]}'::jsonb),
   ('mini-projek', 'Mini Projek', 'Hasilkan video mini projek mengikut tugasan yang diberi oleh pensyarah. Muat naik video ke YouTube (pilih Unlisted) atau Google Drive (tetapkan "Sesiapa yang ada pautan boleh melihat"), kemudian tampal pautannya di bawah.', '{"cls": "CLS3d", "criteria": [{"id": "A", "domain": "CLS3d Kepimpinan", "title": "Keberkesanan Kepimpinan", "desc": "Kebolehan memimpin anggota kumpulan untuk mencapai objektif projek", "max": 10, "levels": ["Mempamerkan bukti jelas kebolehan memimpin anggota kumpulan dengan berkesan dalam mencapai objektif.", "Boleh memimpin anggota kumpulan sehingga projek mencapai objektif dengan berkesan.", "Boleh memimpin anggota kumpulan sehingga projek mencapai objektif dengan keberkesanan yang baik dan memerlukan sedikit penambahbaikan.", "Boleh memimpin anggota kumpulan sehingga projek mencapai objektif tetapi dengan kesan yang terhad dan memerlukan penambahbaikan.", "Tiada bukti jelas kebolehan memimpin anggota kumpulan secara berkesan dalam mencapai objektif."]}, {"id": "B", "domain": "CLS3d Kepimpinan", "title": "Bimbingan", "desc": "Menyumbang idea atau membuat keputusan", "max": 10, "levels": ["Sentiasa menyumbang idea atau membuat keputusan.", "Sering menyumbang idea atau membuat keputusan.", "Kadang-kadang menyumbang idea atau membuat keputusan.", "Jarang menyumbang idea atau membuat keputusan.", "Tiada menyumbang idea atau membuat keputusan."]}, {"id": "C", "domain": "CLS3d Kerja Berpasukan", "title": "Kerjasama", "desc": "Membina hubungan yang baik dan bekerjasama serta bertanggungjawab dengan anggota kumpulan", "max": 10, "levels": ["Mempamerkan bukti jelas kebolehan membina hubungan yang baik dan bekerjasama serta bertanggungjawab dengan anggota kumpulan secara berkesan dalam mencapai objektif.", "Boleh membina hubungan yang baik dan bekerjasama serta bertanggungjawab dengan anggota kumpulan untuk mencapai objektif yang sama.", "Boleh membina hubungan yang baik dan bekerjasama serta bertanggungjawab dengan anggota kumpulan untuk mencapai objektif yang sama tetapi memerlukan sedikit penambahbaikan.", "Boleh membina hubungan yang baik dan bekerjasama dengan anggota kumpulan dengan kesan terhad untuk mencapai objektif yang sama tetapi memerlukan penambahbaikan.", "Tiada bukti jelas kebolehan membina hubungan yang baik dan bekerjasama dengan anggota kumpulan untuk mencapai objektif."]}, {"id": "D", "domain": "CLS3d Kerja Berpasukan", "title": "Kesungguhan", "desc": "Kesungguhan dalam melaksanakan tugasan yang diberi", "max": 10, "levels": ["Menunjukkan kesungguhan yang cemerlang dalam melaksanakan tugasan yang diberi.", "Menunjukkan kesungguhan yang baik dalam melaksanakan tugasan yang diberi.", "Menunjukkan kesungguhan yang minimum dalam melaksanakan tugasan yang diberi.", "Kurang menunjukkan kesungguhan dalam melaksanakan tugasan yang diberi.", "Tidak menunjukkan kesungguhan dalam melaksanakan tugasan yang diberi."]}]}'::jsonb)
 on conflict (id) do nothing;
+-- PingPong LMS PMM — migrate 06: Sesi Pengajian (data & kandungan ikut sesi)
+-- Jalankan SEKALI dalam Neon SQL Editor. Semua data sedia ada menjadi "Sesi 2 2026/2027" (sesi aktif).
+-- Selamat dijalankan semula.
+
+create table if not exists terms (
+  id serial primary key,
+  name text not null unique,
+  is_active boolean not null default false,
+  locked boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists terms_one_active on terms (is_active) where is_active;
+insert into terms (name, is_active) select 'Sesi 2 2026/2027', true where not exists (select 1 from terms);
+
+-- Tetapan: satu baris bagi setiap sesi
+alter table settings add column if not exists term_id int references terms(id) on delete cascade;
+update settings set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table settings alter column term_id set not null;
+alter table settings drop constraint if exists settings_pkey;
+alter table settings drop constraint if exists settings_id_check;
+create unique index if not exists settings_term_uq on settings (term_id);
+
+-- Pelajar: no. matrik unik dalam sesi yang sama
+alter table students add column if not exists term_id int references terms(id) on delete cascade;
+update students set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table students alter column term_id set not null;
+alter table students drop constraint if exists students_matrik_key;
+create unique index if not exists students_term_matrik_uq on students (term_id, matrik);
+create index if not exists students_term_idx on students (term_id);
+
+-- Minggu, video & soalan: kandungan ikut sesi
+do $$ declare r record; begin
+  for r in select conrelid::regclass as t, conname from pg_constraint where contype = 'f' and confrelid = 'weeks'::regclass loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
+alter table weeks add column if not exists term_id int references terms(id) on delete cascade;
+update weeks set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table weeks alter column term_id set not null;
+alter table weeks drop constraint if exists weeks_pkey;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'weeks_term_pk') then
+    alter table weeks add constraint weeks_term_pk primary key (term_id, n);
+  end if;
+end $$;
+
+alter table videos add column if not exists term_id int;
+update videos set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table videos alter column term_id set not null;
+alter table videos add constraint videos_week_term_fk foreign key (term_id, week) references weeks (term_id, n) on delete cascade;
+drop index if exists videos_week_idx;
+create index if not exists videos_term_week_idx on videos (term_id, week, position);
+
+alter table questions add column if not exists term_id int;
+update questions set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table questions alter column term_id set not null;
+alter table questions add constraint questions_week_term_fk foreign key (term_id, week) references weeks (term_id, n) on delete cascade;
+drop index if exists questions_week_idx;
+create index if not exists questions_term_week_idx on questions (term_id, week);
+
+-- Tunjuk Cara & Mini Projek: tetapan & rubrik ikut sesi
+do $$ declare r record; begin
+  for r in select conrelid::regclass as t, conname from pg_constraint where contype = 'f' and confrelid = 'assessments'::regclass loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
+alter table assessments add column if not exists term_id int references terms(id) on delete cascade;
+update assessments set term_id = (select id from terms order by id limit 1) where term_id is null;
+alter table assessments alter column term_id set not null;
+alter table assessments drop constraint if exists assessments_pkey;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'assessments_term_pk') then
+    alter table assessments add constraint assessments_term_pk primary key (term_id, id);
+  end if;
+end $$;

@@ -5,13 +5,16 @@ import { getSettings, getStudentState, getVideos, getWeeks, unlocked } from '@/l
 import { requirement } from '@/lib/coverage';
 import Court from '@/components/Court';
 import { db } from '@/lib/db';
+import { studentTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
 export default async function StudentHome() {
   const s = (await getSession())!;
   if (s.role !== 'student') return null;
-  const [weeks, settings, state, videos] = await Promise.all([getWeeks(), getSettings(), getStudentState(s.sid), getVideos()]);
+  const t = await studentTerm(s.sid);
+  if (!t?.is_active) return null;
+  const [weeks, settings, state, videos] = await Promise.all([getWeeks(t.id), getSettings(t.id), getStudentState(s.sid), getVideos(t.id)]);
   const totalS = Object.values(state.progress).reduce((t, p) => t + p.seconds, 0);
   const done = Object.values(state.attempts);
   const avg = done.length ? Math.round(done.reduce((t, a) => t + a.pct, 0) / done.length) : null;

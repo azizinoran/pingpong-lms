@@ -3,14 +3,16 @@ import { db } from '@/lib/db';
 import { getSettings, getWeeks } from '@/lib/data';
 import { requiredSeconds } from '@/lib/coverage';
 import SettingsForm from './SettingsForm';
+import { adminTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ContentHome() {
+  const T = (await adminTerm()).id;
   const [weeks, settings, vids, qs] = await Promise.all([
-    getWeeks(), getSettings(),
-    db()<{ week: number; duration_sec: number }[]>`select week, duration_sec from videos`,
-    db()<{ week: number; active: boolean }[]>`select week, active from questions`
+    getWeeks(T), getSettings(T),
+    db()<{ week: number; duration_sec: number }[]>`select week, duration_sec from videos where term_id = ${T}`,
+    db()<{ week: number; active: boolean }[]>`select week, active from questions where term_id = ${T}`
   ]);
   const V = [...vids], Q = [...qs];
   return (

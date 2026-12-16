@@ -1,16 +1,17 @@
 import { db } from '@/lib/db';
 import { body, handle, ok } from '@/lib/api';
-import { HttpError, requireStudent } from '@/lib/session';
+import { HttpError } from '@/lib/session';
+import { requireActiveStudent } from '@/lib/term';
 import { getAssessment, getSubmission, isAssessment } from '@/lib/assess';
 import { parseVideo } from '@/lib/rubric';
 
 export async function POST(req: Request) {
   return handle(async () => {
-    const s = await requireStudent();
+    const s = await requireActiveStudent();
     const b = await body<{ assessment?: string; url?: string; note?: string }>(req);
     const id = String(b.assessment || '');
     if (!isAssessment(id)) throw new HttpError(400, 'Penilaian tidak sah');
-    const a = await getAssessment(id);
+    const a = await getAssessment(s.tid, id);
     if (!a) throw new HttpError(404, 'Penilaian tidak ditemui');
     if (!a.is_open) throw new HttpError(403, `${a.title} belum dibuka atau sudah ditutup oleh pensyarah.`);
     const url = String(b.url || '').trim().slice(0, 500);

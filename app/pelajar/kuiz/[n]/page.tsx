@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getSettings, getStudentState, getWeeks } from '@/lib/data';
 import QuizClient from './QuizClient';
+import { studentTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,9 @@ export default async function QuizPage({ params }: { params: Promise<{ n: string
   const n = Number((await params).n);
   const s = (await getSession())!;
   if (s.role !== 'student') return null;
-  const [weeks, state, settings] = await Promise.all([getWeeks(), getStudentState(s.sid), getSettings()]);
+  const t = await studentTerm(s.sid);
+  if (!t?.is_active) return null;
+  const [weeks, state, settings] = await Promise.all([getWeeks(t.id), getStudentState(s.sid), getSettings(t.id)]);
   const w = weeks.find(x => x.n === n);
   if (!w) notFound();
   const a = state.attempts[n];

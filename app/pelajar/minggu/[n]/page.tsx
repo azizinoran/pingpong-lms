@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getSettings, getStudentState, getVideos, getWeeks, unlocked } from '@/lib/data';
 import WeekPlayer from './WeekPlayer';
+import { studentTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,12 +11,14 @@ export default async function WeekPage({ params }: { params: Promise<{ n: string
   const n = Number((await params).n);
   const s = (await getSession())!;
   if (s.role !== 'student') return null;
-  const [weeks, settings, state] = await Promise.all([getWeeks(), getSettings(), getStudentState(s.sid)]);
+  const t = await studentTerm(s.sid);
+  if (!t?.is_active) return null;
+  const [weeks, settings, state] = await Promise.all([getWeeks(t.id), getSettings(t.id), getStudentState(s.sid)]);
   const w = weeks.find(x => x.n === n);
   if (!w) notFound();
   const u = unlocked(w, state.attempts, settings);
   if (!u.ok) return (<><Link className="back" href="/pelajar">← Semua minggu</Link><p>Minggu {n} belum dibuka: {u.why}.</p></>);
-  const videos = await getVideos(n);
+  const videos = await getVideos(t.id, n);
   const p = state.progress[n];
   return (
     <>

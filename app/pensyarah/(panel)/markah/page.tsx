@@ -2,15 +2,18 @@ import { db } from '@/lib/db';
 import { getAllData } from '@/lib/data';
 import { getAssessmentTotals } from '@/lib/assess';
 import Gradebook from './Gradebook';
+import { adminTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MarksPage() {
+  const T = (await adminTerm()).id;
   const [d, vt, raw] = await Promise.all([
-    getAllData(),
-    getAssessmentTotals(),
+    getAllData(T),
+    getAssessmentTotals(T),
     db()<{ student_id: string; week: number; attempt_no: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number }[]>`
-      select student_id, week, attempt_no, score, total, pct, submitted_at, duration_sec from quiz_attempts order by week, attempt_no`
+      select student_id, week, attempt_no, score, total, pct, submitted_at, duration_sec from quiz_attempts
+      where student_id in (select id from students where term_id = ${T}) order by week, attempt_no`
   ]);
   return (
     <Gradebook

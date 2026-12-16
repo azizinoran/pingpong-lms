@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { getAllData } from '@/lib/data';
+import { adminTerm } from '@/lib/term';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const d = await getAllData();
+  const d = await getAllData((await adminTerm()).id);
   const N = d.students.length;
   const started = d.students.filter(s => s.registered);
   const never = d.students.filter(s => !s.registered);

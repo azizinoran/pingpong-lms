@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { body, handle, ok } from '@/lib/api';
-import { HttpError, requireAdmin } from '@/lib/session';
+import { HttpError } from '@/lib/session';
+import { requireAdminWrite } from '@/lib/term';
 
 type B = Record<string, any>;
 const wk = (x: unknown) => { const n = Number(x); if (!(n >= 1 && n <= 14)) throw new HttpError(400, 'Minggu tidak sah'); return n; };
@@ -16,7 +17,8 @@ function youtubeId(input: string) {
 
 export async function POST(req: Request) {
   return handle(async () => {
-    await requireAdmin();
+    const t = await requireAdminWrite();
+    const T = t.id;
     const b = await body<B>(req);
     const sql = db();
     switch (b.action) {
@@ -25,8 +27,8 @@ export async function POST(req: Request) {
         const cov = Math.max(0, Math.min(1, Number(b.coverage) || 0));
         const chk = Math.max(1, Math.min(120, Number(b.check_minutes) || 15));
         const tries = Math.max(1, Math.min(10, Math.round(Number(b.max_attempts) || 2)));
-        await sql`insert into settings (id, watch_percent, coverage, sequential, check_minutes, max_attempts) values (1, ${pctW}, ${cov}, ${!!b.sequential}, ${chk}, ${tries})
-          on conflict (id) do update set watch_percent = excluded.watch_percent, coverage = excluded.coverage, sequential = excluded.sequential,
+        await sql`insert into settings (term_id, watch_percent, coverage, sequential, check_minutes, max_attempts) values (${T}, ${pctW}, ${cov}, ${!!b.sequential}, ${chk}, ${tries})
+          on conflict (term_id) do update set watch_percent = excluded.watch_percent, coverage = excluded.coverage, sequential = excluded.sequential,
             check_minutes = excluded.check_minutes, max_attempts = excluded.max_attempts`;
         return ok();
       }
@@ -38,27 +40,27 @@ export async function POST(req: Request) {
           quiz_minutes = ${Math.max(1, Math.min(180, Number(b.quiz_minutes) || 10))},
           quiz_from = ${'{' + (from.length ? from : [n]).join(',') + '}'}::int[],
           opens_at = ${b.opens_at ? str(b.opens_at, 10) : null}::date
-          where n = ${n}`;
+          where term_id = ${T} and n = ${n}`;
         return ok();
       }
       case 'saveVideo': {
         const id = youtubeId(str(b.youtube, 200));
         if (!id) throw new HttpError(400, 'Pautan atau ID YouTube tidak sah.');
         const title = str(b.title, 200) || id, channel = str(b.channel, 120), dur = Math.max(0, Math.round(Number(b.duration_sec) || 0));
-        if (b.id) await sql`update videos set youtube_id = ${id}, title = ${title}, channel = ${channel}, duration_sec = ${dur} where id = ${String(b.id)}`;
+        if (b.id) await sql`update videos set youtube_id = ${id}, title = ${title}, channel = ${channel}, duration_sec = ${dur} where id = ${String(b.id)} and term_id = ${T}`;
         else {
           const w = wk(b.week);
-          await sql`insert into videos (week, position, youtube_id, title, channel, duration_sec)
-            values (${w}, (select coalesce(max(position), -1) + 1 from videos where week = ${w}), ${id}, ${title}, ${channel}, ${dur})`;
+          await sql`insert into videos (term_id, week, position, youtube_id, title, channel, duration_sec)
+            values (${T}, ${w}, (select coalesce(max(position), -1) + 1 from videos where term_id = ${T} and week = ${w}), ${id}, ${title}, ${channel}, ${dur})`;
         }
         return ok();
       }
       case 'deleteVideo':
-        await sql`delete from videos where id = ${String(b.id)}`;
+        await sql`delete from videos where id = ${String(b.id)} and term_id = ${T}`;
         return ok();
       case 'moveVideo': {
         const w = wk(b.week);
-        const list = [...await sql<{ id: string; position: number }[]>`select id, position from videos where week = ${w} order by position`];
+        const list = [...await sql<{ id: string; position: number }[]>`select id, position from videos where term_id = ${T} and week = ${w} order by position`];
         const i = list.findIndex(v => v.id === b.id), j = i + (b.dir === 'up' ? -1 : 1);
         if (i < 0 || j < 0 || j >= list.length) return ok();
         [list[i], list[j]] = [list[j], list[i]];
@@ -74,12 +76,12 @@ export async function POST(req: Request) {
         if (options.length < 2) throw new HttpError(400, 'Sekurang-kurangnya 2 pilihan jawapan.');
         if (!(correct >= 0 && correct < options.length)) throw new HttpError(400, 'Pilih jawapan yang betul.');
         const active = b.active !== false;
-        if (b.id) await sql`update questions set text = ${text}, options = ${options}::text[], correct = ${correct}, active = ${active} where id = ${String(b.id)}`;
-        else await sql`insert into questions (week, text, options, correct, active) values (${wk(b.week)}, ${text}, ${options}::text[], ${correct}, ${active})`;
+        if (b.id) await sql`update questions set text = ${text}, options = ${options}::text[], correct = ${correct}, active = ${active} where id = ${String(b.id)} and term_id = ${T}`;
+        else await sql`insert into questions (term_id, week, text, options, correct, active) values (${T}, ${wk(b.week)}, ${text}, ${options}::text[], ${correct}, ${active})`;
         return ok();
       }
       case 'deleteQuestion':
-        await sql`delete from questions where id = ${String(b.id)}`;
+        await sql`delete from questions where id = ${String(b.id)} and term_id = ${T}`;
         return ok();
       default:
         throw new HttpError(400, 'Tindakan tidak dikenali');

@@ -6,6 +6,7 @@ import { rubricMax } from '@/lib/rubric';
 import RubricTable from './RubricTable';
 import VideoEmbed from './VideoEmbed';
 import SubmitForm from './SubmitForm';
+import { studentTerm } from '@/lib/term';
 
 const dt = (s: string) => new Date(s).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' });
 const dd = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -13,7 +14,9 @@ const dd = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('ms-MY', 
 export default async function AssessmentStudent({ id }: { id: AssessmentId }) {
   const s = await getSession();
   if (s?.role !== 'student') return null;
-  const a = await getAssessment(id);
+  const t = await studentTerm(s.sid);
+  if (!t?.is_active) return null;
+  const a = await getAssessment(t.id, id);
   if (!a) return <div className="card" style={{marginTop:24}}><h2>Belum sedia</h2><p>Halaman ini belum tersedia. Sila cuba lagi kemudian.</p></div>;
   const sub = await getSubmission(id, s.sid);
   const graded = !!sub?.graded_at;

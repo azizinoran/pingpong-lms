@@ -13,24 +13,24 @@ export type ProgressRow = { student_id: string; week: number; seconds: number; v
 /** Cubaan terbaik (markah tertinggi) bagi setiap pelajar-minggu, dengan bilangan cubaan. */
 export type Attempt = { student_id: string; week: number; score: number; total: number; pct: number; submitted_at: string; duration_sec: number; tries: number };
 
-export async function getSettings(): Promise<Settings> {
-  const [s] = await db()<Settings[]>`select watch_percent, coverage, sequential, check_minutes, max_attempts from settings where id = 1`;
+export async function getSettings(tid: number): Promise<Settings> {
+  const [s] = await db()<Settings[]>`select watch_percent, coverage, sequential, check_minutes, max_attempts from settings where term_id = ${tid}`;
   return s ? { ...s, coverage: Number(s.coverage) } : { watch_percent: 90, coverage: 0.8, sequential: true, check_minutes: 15, max_attempts: 2 };
 }
 
-export async function getWeeks(): Promise<Week[]> {
-  return db()<Week[]>`select n, title, summary, quiz_count, quiz_minutes, quiz_from, opens_at from weeks order by n`;
+export async function getWeeks(tid: number): Promise<Week[]> {
+  return db()<Week[]>`select n, title, summary, quiz_count, quiz_minutes, quiz_from, opens_at from weeks where term_id = ${tid} order by n`;
 }
 
-export async function getVideos(week?: number): Promise<Video[]> {
+export async function getVideos(tid: number, week?: number): Promise<Video[]> {
   const sql = db();
   return week
-    ? sql<Video[]>`select * from videos where week = ${week} order by position`
-    : sql<Video[]>`select * from videos order by week, position`;
+    ? sql<Video[]>`select * from videos where term_id = ${tid} and week = ${week} order by position`
+    : sql<Video[]>`select * from videos where term_id = ${tid} order by week, position`;
 }
 
-export async function getQuestions(week: number): Promise<Question[]> {
-  return db()<Question[]>`select id, week, text, options, correct, active from questions where week = ${week} order by created_at`;
+export async function getQuestions(tid: number, week: number): Promise<Question[]> {
+  return db()<Question[]>`select id, week, text, options, correct, active from questions where term_id = ${tid} and week = ${week} order by created_at`;
 }
 
 export async function getStudentState(sid: string) {
@@ -63,16 +63,17 @@ export function unlocked(w: Week, attempts: Record<number, Attempt>, s: Settings
   return { ok: true, why: '' };
 }
 
-export async function getAllData() {
+export async function getAllData(tid: number) {
   const sql = db();
   const [students, progress, attempts, weeks] = await Promise.all([
-    sql<Student[]>`select id, matrik, nama, kumpulan, (password_hash is not null) as registered, last_login, created_at, locked_until from students order by kumpulan, nama`,
-    sql<Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[]>`select student_id, week, seconds from progress`,
+    sql<Student[]>`select id, matrik, nama, kumpulan, (password_hash is not null) as registered, last_login, created_at, locked_until from students where term_id = ${tid} order by kumpulan, nama`,
+    sql<Pick<ProgressRow, 'student_id' | 'week' | 'seconds'>[]>`select student_id, week, seconds from progress
+      where student_id in (select id from students where term_id = ${tid})`,
     sql<Attempt[]>`select distinct on (student_id, week) student_id, week, score, total, pct, submitted_at, duration_sec,
       (count(*) over (partition by student_id, week))::int as tries
-      from quiz_attempts
+      from quiz_attempts where student_id in (select id from students where term_id = ${tid})
       order by student_id, week, pct desc, submitted_at`,
-    getWeeks()
+    getWeeks(tid)
   ]);
   return { students: [...students], progress: [...progress], attempts: [...attempts], weeks };
 }

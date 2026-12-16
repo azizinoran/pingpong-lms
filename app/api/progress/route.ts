@@ -1,11 +1,12 @@
 import { db } from '@/lib/db';
 import { body, handle, ok } from '@/lib/api';
-import { HttpError, requireStudent } from '@/lib/session';
+import { HttpError } from '@/lib/session';
+import { requireActiveStudent } from '@/lib/term';
 import { mergeVideos, VideosState } from '@/lib/coverage';
 
 export async function POST(req: Request) {
   return handle(async () => {
-    const s = await requireStudent();
+    const s = await requireActiveStudent();
     const sql = db();
     const b = await body<{ week?: number; seconds?: number; videos?: VideosState }>(req);
     const week = Number(b.week);

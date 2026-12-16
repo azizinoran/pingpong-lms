@@ -226,3 +226,10 @@ tr.picked td{background:color-mix(in srgb,var(--ball) 8%,transparent)}
 }
 @media print{.gb{max-height:none;overflow:visible}.gb th,.gb td{position:static!important;box-shadow:none!important;width:auto!important;min-width:0!important;max-width:none!important}}
 .gb td:nth-child(2),.gb td:nth-child(2) .linkbtn{white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}
+/* sesi pengajian */
+.termpick{display:flex;align-items:center;gap:6px;font-size:14px}
+.termpick select{min-height:38px;width:auto;max-width:240px;padding:6px 10px;font-size:14px;background:rgb(255 255 255/.12);color:#fff;border-color:rgb(255 255 255/.45)}
+.termpick select option{color:#0f1b2d;background:#fff}
+.termbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;margin-bottom:16px;border-radius:12px;border:1.5px solid #f2c94c;background:color-mix(in srgb,#f2c94c 18%,var(--card))}
+.termbar.locked{border-color:var(--line);background:color-mix(in srgb,var(--mute) 12%,var(--card))}
+.chip.warn{background:color-mix(in srgb,#f2c94c 30%,transparent)}

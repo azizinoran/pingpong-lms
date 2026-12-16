@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { body, handle, ok } from '@/lib/api';
-import { HttpError, requireAdmin } from '@/lib/session';
+import { HttpError } from '@/lib/session';
+import { requireAdminWrite } from '@/lib/term';
 import { getAssessment, isAssessment } from '@/lib/assess';
 import { Criterion, LEVELS, rubricMax, validScores } from '@/lib/rubric';
 
@@ -11,13 +12,14 @@ const uuid = (x: unknown) => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/
 
 export async function POST(req: Request) {
   return handle(async () => {
-    await requireAdmin();
+    const T = (await requireAdminWrite()).id;
     const b = await body<B>(req);
     const id = String(b.assessment || '');
     if (!isAssessment(id)) throw new HttpError(400, 'Penilaian tidak sah');
-    const a = await getAssessment(id);
+    const a = await getAssessment(T, id);
     if (!a) throw new HttpError(404, 'Penilaian tidak ditemui');
     const sql = db();
+    const mine = sql`(select id from students where term_id = ${T})`;
     switch (b.action) {
       case 'grade': {
         const sid = uuid(b.student_id);
@@ -25,18 +27,18 @@ export async function POST(req: Request) {
         if (!scores) throw new HttpError(400, 'Sila pilih markah bagi setiap kriteria.');
         const total = Object.values(scores).reduce((t, v) => t + v, 0);
         const r = await sql`update submissions set scores = ${sql.json(scores)}, total = ${total}, max_total = ${rubricMax(a.rubric)},
-          comment = ${str(b.comment, 2000)}, graded_at = now() where assessment_id = ${id} and student_id = ${sid} returning id`;
+          comment = ${str(b.comment, 2000)}, graded_at = now() where assessment_id = ${id} and student_id = ${sid} and student_id in ${mine} returning id`;
         if (!r.length) throw new HttpError(404, 'Pelajar ini belum menghantar video.');
         return ok({ total });
       }
       case 'reopen': {
         const sid = uuid(b.student_id);
-        await sql`update submissions set graded_at = null where assessment_id = ${id} and student_id = ${sid}`;
+        await sql`update submissions set graded_at = null where assessment_id = ${id} and student_id = ${sid} and student_id in ${mine}`;
         return ok();
       }
       case 'delete': {
         const sid = uuid(b.student_id);
-        await sql`delete from submissions where assessment_id = ${id} and student_id = ${sid}`;
+        await sql`delete from submissions where assessment_id = ${id} and student_id = ${sid} and student_id in ${mine}`;
         return ok();
       }
       case 'settings': {
@@ -53,7 +55,7 @@ export async function POST(req: Request) {
         const rubric = { cls: str(b.cls, 40), criteria: crit };
         const due = b.due_at ? str(b.due_at, 10) : null;
         await sql`update assessments set instructions = ${str(b.instructions, 3000)}, is_open = ${!!b.is_open},
-          due_at = ${due}::date, rubric = ${sql.json(rubric)} where id = ${id}`;
+          due_at = ${due}::date, rubric = ${sql.json(rubric)} where term_id = ${T} and id = ${id}`;
         return ok();
       }
       default:

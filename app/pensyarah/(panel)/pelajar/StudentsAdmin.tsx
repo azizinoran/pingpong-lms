@@ -105,11 +105,6 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
       </div>
       {msg && <p className={/salah|tidak|ralat|gagal/i.test(msg) ? 'err' : 'okmsg'} role="status">{msg}</p>}
 
-      {pages > 1 && <nav className="pager" aria-label="Halaman senarai pelajar">
-        <button className="btn ghost sm" disabled={cur <= 1} onClick={() => setPage(cur - 1)}>← Sebelum</button>
-        {Array.from({ length: pages }, (_, i) => i + 1).map(n => <button key={n} className={'btn sm ' + (n === cur ? '' : 'ghost')} aria-current={n === cur ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
-        <button className="btn ghost sm" disabled={cur >= pages} onClick={() => setPage(cur + 1)}>Seterusnya →</button>
-      </nav>}
       <div className="card scroll" style={{ padding: 0 }}>
         <table className="stutable">
           <thead><tr><th className="c"><input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Pilih semua di halaman ini" style={{ width: 18, minHeight: 18 }} /></th><th>Nama</th><th>Matrik</th><th>Kumpulan</th><th>Akaun</th><th>Log masuk</th>{weeks.map(w => <th key={w} className="c">M{w}</th>)}<th className="c">Minit</th><th className="c">Purata</th><th></th></tr></thead>

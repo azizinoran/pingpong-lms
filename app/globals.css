@@ -212,3 +212,17 @@ tr.picked td{background:color-mix(in srgb,var(--ball) 8%,transparent)}
 .stutable th:nth-child(2),.stutable td:nth-child(2){position:sticky;left:42px;z-index:2;background:var(--card,#fff);box-shadow:6px 0 6px -6px rgba(0,0,0,.25);min-width:200px}
 .stutable tr.picked td:nth-child(1),.stutable tr.picked td:nth-child(2){background:#fff4ea}
 .stutable td:nth-child(1),.stutable th:nth-child(1){width:42px;min-width:42px;max-width:42px}
+/* Markah: Bil, Nama, Matrik kekal nampak semasa skrol ke tepi; tajuk kekal semasa skrol ke bawah */
+.gb{max-height:75vh;overflow:auto}
+.gb thead th{position:sticky;top:0;z-index:3;background:var(--card)}
+.gb th:nth-child(-n+3),.gb td:nth-child(-n+3){position:sticky;z-index:2;background:var(--card)}
+.gb thead th:nth-child(-n+3){z-index:4}
+.gb th:nth-child(1),.gb td:nth-child(1){left:0;width:44px;min-width:44px;max-width:44px}
+.gb th:nth-child(2),.gb td:nth-child(2){left:44px;width:300px;min-width:300px;max-width:300px}
+.gb th:nth-child(3),.gb td:nth-child(3){left:344px;width:130px;min-width:130px;max-width:130px;box-shadow:6px 0 6px -6px rgba(0,0,0,.25)}
+@media(max-width:700px){
+  .gb th:nth-child(2),.gb td:nth-child(2){width:170px;min-width:170px;max-width:170px}
+  .gb th:nth-child(3),.gb td:nth-child(3){left:214px;width:110px;min-width:110px;max-width:110px}
+}
+@media print{.gb{max-height:none;overflow:visible}.gb th,.gb td{position:static!important;box-shadow:none!important;width:auto!important;min-width:0!important;max-width:none!important}}
+.gb td:nth-child(2),.gb td:nth-child(2) .linkbtn{white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}

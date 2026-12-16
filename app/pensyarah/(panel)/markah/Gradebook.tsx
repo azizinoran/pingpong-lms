@@ -89,7 +89,7 @@ export default function Gradebook({ weeks, students, tries, video }: { weeks: W[
         <span className="muted" style={{ marginLeft: 'auto' }}>{list.length} pelajar · purata kuiz dijawab {allAvg ?? '–'}% · keseluruhan {allOverall ?? '–'}%</span>
       </div>
 
-      <div className="card scroll gb" style={{ padding: 8 }}>
+      <div className="card scroll gb" style={{ padding: 0 }}>
         <table>
           <thead>
             <tr>

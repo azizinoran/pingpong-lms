@@ -6,6 +6,7 @@ import { requirement } from '@/lib/coverage';
 import Court from '@/components/Court';
 import { db } from '@/lib/db';
 import { studentTerm } from '@/lib/term';
+import { pendingInvites } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,10 @@ export default async function StudentHome() {
   type M = { assessment_id: string; total: number | null; max_total: number | null; graded_at: string | null };
   const mine = await safe(async () => [...await db()<M[]>`
     select assessment_id, total, max_total, graded_at from submissions where student_id = ${s.sid}`], [] as M[]);
+  const [inviteN, tourOpen] = await Promise.all([
+    pendingInvites(s.sid),
+    db()<{ n: number }[]>`select count(*)::int as n from tournaments where term_id = ${t.id} and status <> 'draf'`.then(r => r[0]?.n || 0).catch(() => 0)
+  ]);
   const subs: Record<string, string> = { 'mini-projek': '', 'tunjuk-cara': '' };
   mine.forEach(m => { subs[m.assessment_id] = m.graded_at ? ` · ${m.total}/${m.max_total}` : ' · ✓ dihantar'; });
 
@@ -43,6 +48,7 @@ export default async function StudentHome() {
             )}
             <Link className="btn ghost" href="/pelajar/mini-projek">Mini Projek{subs['mini-projek']}</Link>
             <Link className="btn ghost" href="/pelajar/tunjuk-cara">Tunjuk Cara{subs['tunjuk-cara']}</Link>
+            {tourOpen > 0 && <Link className="btn ghost" href="/pelajar/pertandingan">🏓 Sertai Pertandingan{inviteN ? ` · ${inviteN} jemputan` : ''}</Link>}
           </div>
         </div>
         <div><Court /></div>

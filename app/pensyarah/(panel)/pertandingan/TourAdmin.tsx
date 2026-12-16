@@ -1,0 +1,171 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { post } from '@/components/api';
+import Confirm from '@/components/Confirm';
+import DrawView from '@/components/DrawView';
+import { Format, KIND_LABEL, KINDS, Kind, ROUND_NAME, STATUS_LABEL, TEvent, TStatus, Tour, matchOf } from '@/lib/tourney';
+
+type EvForm = { kind: Kind; on: boolean; format: Format; groups: number; bracket: number };
+type Ask = { title: string; msg: string; ok: string; run: () => Promise<unknown> };
+const STEPS: TStatus[] = ['draf', 'daftar', 'undi', 'tamat'];
+const api = (data: Record<string, unknown>) => post('/api/admin/tournament', data);
+const fmt = (e: { format: Format; groups: number; bracket: number }) => e.format === 'liga' ? `Liga kumpulan · ${e.groups} kumpulan` : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
+
+export default function TourAdmin({ tours, termName }: { tours: Tour[]; termName: string }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [creating, setCreating] = useState(!tours.length);
+
+  async function run(fn: () => Promise<unknown>, okText: string) {
+    setBusy(true); setMsg(null);
+    try { const r = await fn() as { note?: string } | undefined; setMsg({ ok: true, t: r?.note || okText }); router.refresh(); return true; }
+    catch (e) { setMsg({ ok: false, t: (e as Error).message }); return false; }
+    finally { setBusy(false); }
+  }
+  const ctx = { busy, run, setAsk };
+
+  return (
+    <>
+      <div className="pagehead">
+        <div><h1>Anjurkan Pertandingan</h1><p className="muted" style={{ margin: '6px 0 0' }}>Pertandingan dalaman bagi {termName}. Pelajar mendaftar dan mengundi sendiri melalui menu <b>Sertai Pertandingan</b>.</p></div>
+        {!creating && <button className="btn" onClick={() => setCreating(true)}>+ Pertandingan baru</button>}
+      </div>
+      {msg && <p className={msg.ok ? 'okmsg' : 'err'} role="status">{msg.t}</p>}
+      {creating && <SetupForm title="Pertandingan baru" busy={busy} onCancel={tours.length ? () => setCreating(false) : undefined}
+        onSave={async (name, events) => { if (await run(() => api({ action: 'create', name, events }), 'Pertandingan dicipta (Draf). Tekan "Buka pendaftaran" bila sedia.')) setCreating(false); }} />}
+      {tours.map(t => <TourCard key={t.id} t={t} {...ctx} />)}
+      {ask && <Confirm title={ask.title} msg={ask.msg} okText={ask.ok} onCancel={() => setAsk(null)}
+        onOk={() => { const a = ask; setAsk(null); run(a.run, 'Selesai.'); }} />}
+    </>
+  );
+}
+
+function SetupForm({ title, init, busy, onSave, onCancel }: {
+  title: string; init?: { name: string; events: TEvent[] }; busy: boolean;
+  onSave: (name: string, events: EvForm[]) => void; onCancel?: () => void;
+}) {
+  const [name, setName] = useState(init?.name || 'Pertandingan Pingpong Dalaman');
+  const [evs, setEvs] = useState<EvForm[]>(KINDS.map(k => {
+    const e = init?.events.find(x => x.kind === k);
+    return e ? { kind: k, on: true, format: e.format, groups: e.groups, bracket: e.bracket } : { kind: k, on: !init, format: 'kalah', groups: 8, bracket: 32 };
+  }));
+  const upd = (k: Kind, p: Partial<EvForm>) => setEvs(v => v.map(e => e.kind === k ? { ...e, ...p } : e));
+  return (
+    <form className="card edit" style={{ marginBottom: 16 }} onSubmit={e => { e.preventDefault(); onSave(name, evs); }}>
+      <h2 style={{ fontSize: 24 }}>{title}</h2>
+      <label className="f">Nama pertandingan<input value={name} onChange={e => setName(e.target.value)} maxLength={100} required /></label>
+      <div className="row2">
+        {evs.map(e => (
+          <fieldset key={e.kind} className="item" style={{ margin: 0 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+              <input type="checkbox" checked={e.on} onChange={x => upd(e.kind, { on: x.target.checked })} style={{ width: 20, minHeight: 20 }} />{KIND_LABEL[e.kind]}
+            </label>
+            {e.on && <>
+              <label className="f">Format<select value={e.format} onChange={x => upd(e.kind, { format: x.target.value as Format })}>
+                <option value="kalah">Kalah mati</option><option value="liga">Liga kumpulan</option></select></label>
+              {e.format === 'liga'
+                ? <label className="f">Bilangan kumpulan<select value={e.groups} onChange={x => upd(e.kind, { groups: Number(x.target.value) })}>
+                  {Array.from({ length: 15 }, (_, i) => i + 2).map(n => <option key={n} value={n}>{n} kumpulan (A–{'ABCDEFGHIJKLMNOP'[n - 1]})</option>)}</select></label>
+                : <label className="f">Saiz carta (peringkat mula)<select value={e.bracket} onChange={x => upd(e.kind, { bracket: Number(x.target.value) })}>
+                  {[8, 16, 32, 64].map(n => <option key={n} value={n}>{ROUND_NAME[n]} ({n} penyertaan)</option>)}</select></label>}
+            </>}
+          </fieldset>
+        ))}
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>Kalah mati: penyertaan dihadkan kepada saiz carta. Jika penyertaan kurang daripada saiz carta, petak kosong menjadi BYE (peserta itu terus mara). Campuran: seorang lelaki dan seorang perempuan (dikenal pasti daripada BIN/BINTI pada nama).</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn" disabled={busy}>Simpan</button>
+        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Batal</button>}
+      </div>
+    </form>
+  );
+}
+
+function TourCard({ t, busy, run, setAsk }: { t: Tour; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>; setAsk: (a: Ask) => void }) {
+  const [editing, setEditing] = useState(false);
+  const status = (to: TStatus) => () => api({ action: 'status', id: t.id, status: to });
+  const total = t.events.reduce((n, e) => n + e.entries.length, 0);
+  if (editing) return <SetupForm title={`Ubah tetapan: ${t.name}`} init={t} busy={busy} onCancel={() => setEditing(false)}
+    onSave={async (name, events) => { if (await run(() => api({ action: 'update', id: t.id, name, events }), 'Tetapan disimpan.')) setEditing(false); }} />;
+
+  return (
+    <section className="card tcard" style={{ marginBottom: 16 }}>
+      <div className="evhead">
+        <h2 style={{ fontSize: 28, margin: 0 }}>{t.name}</h2>
+        <div className="steps" aria-label="Peringkat pertandingan">
+          {STEPS.map((s, i) => <span key={s} className={'st' + (s === t.status ? ' on' : STEPS.indexOf(t.status) > i ? ' done' : '')}>{i + 1}. {STATUS_LABEL[s]}</span>)}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {t.status === 'draf' && <button className="btn" disabled={busy} onClick={() => run(status('daftar'), 'Pendaftaran dibuka. Pelajar kini nampak butang Sertai Pertandingan.')}>Buka pendaftaran</button>}
+        {t.status === 'daftar' && <button className="btn" disabled={busy} onClick={() => setAsk({
+          title: 'Tutup pendaftaran & mulakan undian?',
+          msg: `${total} penyertaan akan dikunci. Jemputan pasangan yang belum dijawab akan dibatalkan. Pelajar kemudian boleh menekan Undi.`,
+          ok: 'Mulakan undian', run: status('undi')
+        })}>Tutup pendaftaran & mulakan undian</button>}
+        {t.status === 'undi' && <button className="btn" disabled={busy} onClick={() => run(status('tamat'), 'Pertandingan ditanda selesai. Keputusan undian kekal dipaparkan.')}>Tanda selesai</button>}
+        {t.status === 'tamat' && <button className="btn ghost" disabled={busy} onClick={() => run(status('undi'), 'Peringkat undian dibuka semula.')}>Buka semula undian</button>}
+        {t.status === 'daftar' && <button className="btn ghost" disabled={busy} onClick={() => run(status('draf'), 'Dikembalikan ke Draf. Pelajar tidak lagi nampak pertandingan ini.')}>Kembali ke draf</button>}
+        {t.status === 'undi' && <button className="btn ghost" disabled={busy} onClick={() => setAsk({
+          title: 'Kembali ke pendaftaran?', msg: 'Semua keputusan undian akan dikosongkan dan pendaftaran dibuka semula.', ok: 'Kembali ke pendaftaran', run: status('daftar')
+        })}>Kembali ke pendaftaran</button>}
+        {(t.status === 'draf' || t.status === 'daftar') && <button className="btn ghost" disabled={busy} onClick={() => setEditing(true)}>Ubah tetapan</button>}
+        <button className="btn danger sm" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => setAsk({
+          title: `Padam ${t.name}?`, msg: 'Semua penyertaan, jemputan dan keputusan undian akan dipadam. Tindakan ini tidak boleh dibatalkan.', ok: 'Padam pertandingan',
+          run: () => api({ action: 'delete', id: t.id })
+        })}>Padam</button>
+      </div>
+      {t.events.map(e => <EventAdmin key={e.id} e={e} status={t.status} busy={busy} run={run} setAsk={setAsk} />)}
+    </section>
+  );
+}
+
+function EventAdmin({ e, status, busy, run, setAsk }: { e: TEvent; status: TStatus; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>; setAsk: (a: Ask) => void }) {
+  const left = e.entries.filter(x => !x.slot).length;
+  const started = status === 'undi' || status === 'tamat';
+  const sorted = [...e.entries].sort((a, b) => started ? (a.slot || '~').localeCompare(b.slot || '~', undefined, { numeric: true }) : 0);
+  return (
+    <div className="item" style={{ gap: 10 }}>
+      <div className="evhead">
+        <div><b style={{ fontSize: 20 }}>{KIND_LABEL[e.kind]}</b><div className="muted" style={{ fontSize: 13 }}>{fmt(e)} · {e.entries.length} penyertaan{e.format === 'kalah' ? ` / ${e.bracket}` : ''}</div></div>
+        {status === 'undi' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn sm" disabled={busy || !left} onClick={() => run(() => api({ action: 'autoDraw', event: e.id }), `${left} penyertaan diundi secara automatik.`)}>Undi baki secara automatik ({left})</button>
+          <button className="btn ghost sm" disabled={busy} onClick={() => setAsk({
+            title: `Set semula undian ${KIND_LABEL[e.kind]}?`, msg: 'Semua kedudukan dalam kategori ini dikosongkan dan pelajar perlu mengundi semula.', ok: 'Set semula',
+            run: () => api({ action: 'resetDraw', event: e.id })
+          })}>Set semula undian</button>
+        </div>}
+      </div>
+      {e.format === 'kalah' && started && e.entries.length > 0 && e.entries.length <= e.bracket / 4 &&
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>Hanya {e.entries.length} penyertaan untuk carta {e.bracket}. Pertimbangkan saiz carta yang lebih kecil (kembali ke pendaftaran → Ubah tetapan).</p>}
+      {e.entries.length > 0 ? (
+        <details open={!started}>
+          <summary>Senarai penyertaan ({e.entries.length})</summary>
+          <div className="scroll" style={{ marginTop: 8 }}>
+            <table>
+              <thead><tr><th className="c">#</th><th>{e.kind === 'single' ? 'Peserta' : 'Pasangan'}</th><th>Kumpulan kelas</th>{started && <th>Undian</th>}{status !== 'tamat' && <th></th>}</tr></thead>
+              <tbody>
+                {sorted.map((x, i) => (
+                  <tr key={x.id}>
+                    <td className="c muted">{i + 1}</td>
+                    <td style={{ whiteSpace: 'normal' }}>{x.p1.nama}{x.p2 && <><br />{x.p2.nama}</>}</td>
+                    <td>{x.p1.kumpulan}{x.p2 && x.p2.kumpulan !== x.p1.kumpulan ? ` / ${x.p2.kumpulan}` : ''}</td>
+                    {started && <td>{x.slot ? (e.format === 'liga' ? `Kumpulan ${x.slot}` : `Petak ${x.slot} (P${matchOf(Number(x.slot))})`) : <span className="muted">belum</span>}</td>}
+                    {status !== 'tamat' && <td><button className="btn danger sm" disabled={busy} onClick={() => setAsk({
+                      title: 'Buang penyertaan ini?', msg: `${x.p1.nama}${x.p2 ? ' & ' + x.p2.nama : ''} akan dibuang daripada ${KIND_LABEL[e.kind]}.${status === 'undi' ? ' Undian kategori ini akan diset semula.' : ''}`,
+                      ok: 'Buang', run: () => api({ action: 'removeEntry', entry: x.id })
+                    })}>Buang</button></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : <p className="muted" style={{ margin: 0 }}>Belum ada penyertaan.</p>}
+      {started && <DrawView e={e} started />}
+    </div>
+  );
+}

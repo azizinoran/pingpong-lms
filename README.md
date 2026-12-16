@@ -16,6 +16,7 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 **Pensyarah** (`/pensyarah`)
 - **Ringkasan**: KPI kelas, graf kadar siap kuiz dan purata markah setiap minggu, taburan markah, kemajuan ikut kumpulan, serta senarai pelajar yang belum log masuk, ketinggalan, atau mempunyai purata bawah 50%.
 - **Markah**: buku markah M1–M14 (markah tertinggi setiap minggu), purata kuiz dijawab, markah keseluruhan, pemberat ke markah kursus, purata kelas, sejarah setiap cubaan pelajar, eksport CSV dan cetak.
+- **Pertandingan dalaman**: pensyarah mencipta pertandingan (Perseorangan, Beregu, Campuran; format liga kumpulan atau kalah mati) di menu Anjurkan Pertandingan. Pelajar mendaftar di Sertai Pertandingan; Beregu/Campuran melalui jemputan rakan (terima/tolak). Selepas pendaftaran ditutup, pelajar menekan Undi untuk mendapat kumpulan atau petak carta; pensyarah boleh mengundi baki secara automatik atau set semula undian.
 - **Sesi Pengajian**: data dan kandungan disimpan ikut sesi. Cipta sesi baru dengan menyalin kandungan (minggu, video, soalan, tetapan, rubrik) daripada sesi lain; pelajar dan markah tidak disalin. Hanya pelajar sesi aktif boleh log masuk. Sesi lama dikunci secara automatik apabila sesi lain diaktifkan, dan boleh dibuka kunci untuk mengubah markah. Pilihan "Sesi" di bahagian atas dashboard pensyarah menukar sesi yang dilihat.
 - **Tunjuk Cara & Mini Projek**: pelajar hantar pautan video (YouTube/Google Drive); pensyarah tonton video terbenam dan menilai dengan rubrik digital CLS3A (klik markah), komen, simpan & seterusnya, benarkan hantar semula. Rubrik, arahan, tarikh akhir dan buka/tutup boleh disunting.
 - **Pelajar**: import dari Excel (salin-tampal) atau CSV, jadual minit dan markah setiap minggu, status daftar setiap pelajar, eksport CSV, reset kata laluan, reset kuiz, padam pelajar.
@@ -34,7 +35,7 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
 4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
    *(Atau tampal `db/setup.sql` sahaja, yang menggabungkan kedua-duanya.)*
-   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` `db/migrate-02-cubaan-kuiz.sql` dan `db/migrate-03-peratus-tontonan.sql`, `db/migrate-04-tunjuk-cara-mini-projek.sql`, `db/migrate-05-rubrik-mini-projek.sql`, `db/migrate-06-sesi-pengajian.sql` (sekali sahaja, ikut turutan).
+   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` `db/migrate-02-cubaan-kuiz.sql` dan `db/migrate-03-peratus-tontonan.sql`, `db/migrate-04-tunjuk-cara-mini-projek.sql`, `db/migrate-05-rubrik-mini-projek.sql`, `db/migrate-06-sesi-pengajian.sql`, `db/migrate-07-pertandingan.sql` (sekali sahaja, ikut turutan).
 5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
 > Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.

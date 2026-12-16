@@ -1,0 +1,142 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { post } from '@/components/api';
+import Confirm from '@/components/Confirm';
+import DrawView from '@/components/DrawView';
+import type { Invite } from '@/lib/tournament';
+import { KIND_LABEL, LETTERS, Person, ROUND_NAME, STATUS_LABEL, TEvent, Tour, gender, matchOf } from '@/lib/tourney';
+
+const fmt = (e: TEvent) => e.format === 'liga' ? `Liga kumpulan · ${e.groups} kumpulan` : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
+const slotText = (e: TEvent, slot: string) => e.format === 'liga' ? `Kumpulan ${slot}` : `Petak ${slot} · Perlawanan ${matchOf(Number(slot))}`;
+
+export default function TourStudent({ tour, me, mates, invites }: {
+  tour: Tour; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] };
+}) {
+  return (
+    <section className="card tcard" style={{ marginBottom: 16 }}>
+      <div className="evhead">
+        <h2 style={{ fontSize: 28, margin: 0 }}>{tour.name}</h2>
+        <span className={'chip ' + (tour.status === 'daftar' ? 'go' : tour.status === 'undi' ? 'ok' : '')}>{STATUS_LABEL[tour.status]}</span>
+      </div>
+      {tour.status === 'daftar' && <p className="muted" style={{ margin: 0 }}>Daftar dalam kategori yang anda mahu. Untuk Beregu dan Campuran, jemput seorang rakan sekelas. Rakan anda perlu log masuk dan menerima jemputan itu.</p>}
+      {tour.status === 'undi' && <p className="muted" style={{ margin: 0 }}>Pendaftaran ditutup. Tekan <b>Undi</b> untuk mengetahui kedudukan anda.</p>}
+      {tour.events.map(e => <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} />)}
+    </section>
+  );
+}
+
+function EventBox({ e, status, me, mates, invites }: { e: TEvent; status: Tour['status']; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] } }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [ask, setAsk] = useState(false);
+  const [pick, setPick] = useState('');
+  const [q, setQ] = useState('');
+  const [spin, setSpin] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  const mine = e.entries.find(x => x.p1.id === me.id || x.p2?.id === me.id);
+  const partner = mine ? (mine.p1.id === me.id ? mine.p2 : mine.p1) : null;
+  const inc = invites.incoming.filter(i => i.event_id === e.id);
+  const out = invites.outgoing.find(i => i.event_id === e.id);
+  const taken = useMemo(() => new Set(e.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])), [e.entries]);
+  const myG = gender(me.nama);
+  const options = mates.filter(m => !taken.has(m.id) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
+    .filter(m => !q || (m.nama + ' ' + m.kumpulan).toLowerCase().includes(q.toLowerCase()));
+  const full = e.format === 'kalah' && e.entries.length >= e.bracket;
+
+  async function act(data: Record<string, unknown>) {
+    setBusy(true); setErr('');
+    try { const r = await post('/api/tournament', { event: e.id, ...data }); router.refresh(); return r; }
+    catch (x) { setErr((x as Error).message); return null; }
+    finally { setBusy(false); }
+  }
+
+  async function draw() {
+    setBusy(true); setErr(''); setResult(null);
+    const labels = e.format === 'liga' ? LETTERS.slice(0, e.groups).map(l => `Kumpulan ${l}`) : Array.from({ length: e.bracket }, (_, i) => `Petak ${i + 1}`);
+    let k = 0; setSpin(labels[0]);
+    const timer = setInterval(() => { k = (k + 1) % labels.length; setSpin(labels[Math.floor(Math.random() * labels.length)]); }, 90);
+    try {
+      const [r] = await Promise.all([post<{ slot: string }>('/api/tournament', { action: 'draw', event: e.id }), new Promise(res => setTimeout(res, 1800))]);
+      setResult(slotText(e, r.slot));
+      router.refresh();
+    } catch (x) { setErr((x as Error).message); }
+    finally { clearInterval(timer); setSpin(null); setBusy(false); }
+  }
+
+  return (
+    <div className="item" style={{ gap: 10 }}>
+      <div className="evhead">
+        <div><b style={{ fontSize: 20 }}>{KIND_LABEL[e.kind]}</b><div className="muted" style={{ fontSize: 13 }}>{fmt(e)} · {e.entries.length} penyertaan{e.format === 'kalah' ? ` / ${e.bracket}` : ''}</div></div>
+        {mine && <span className="chip ok">{e.kind === 'single' ? 'Anda berdaftar' : 'Berpasangan'}</span>}
+      </div>
+
+      {mine ? (
+        <>
+          {partner && <p style={{ margin: 0 }}>Pasangan anda: <b>{partner.nama}</b> <span className="muted">({partner.kumpulan})</span></p>}
+          {status === 'daftar' && <div><button className="btn ghost sm" disabled={busy} onClick={() => setAsk(true)}>Tarik diri</button></div>}
+          {(status === 'undi' || status === 'tamat') && (
+            spin ? <div className="reveal spin" aria-live="polite"><div>Mengundi…</div><div className="big">{spin}</div></div>
+              : mine.slot ? <div className="reveal" aria-live="polite"><div>{result ? 'Keputusan undian anda' : 'Kedudukan anda'}</div><div className="big">{slotText(e, mine.slot)}</div></div>
+                : status === 'undi' ? <div><button className="btn" style={{ fontSize: 20, padding: '14px 28px' }} disabled={busy} onClick={draw}>🎲 Undi</button>
+                  {partner && <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>Anda atau pasangan anda boleh menekan Undi. Undian hanya sekali.</p>}</div>
+                  : <p className="muted" style={{ margin: 0 }}>Anda belum diundi.</p>
+          )}
+        </>
+      ) : status === 'daftar' ? (
+        e.kind === 'single' ? (
+          <div><button className="btn" disabled={busy || full} onClick={() => act({ action: 'join' })}>{full ? 'Penuh' : 'Daftar Perseorangan'}</button>
+            <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>Nama anda ({me.nama}) akan didaftarkan secara automatik.</p></div>
+        ) : (
+          <>
+            {inc.length > 0 && <div style={{ display: 'grid', gap: 8 }}>
+              <b>Jemputan untuk anda</b>
+              {inc.map(i => (
+                <div key={i.id} className="invite">
+                  <span><b>{i.other.nama}</b> <span className="muted">({i.other.kumpulan})</span> mengajak anda menjadi pasangan {KIND_LABEL[e.kind]}.</span>
+                  <span style={{ display: 'flex', gap: 6 }}>
+                    <button className="btn sm" disabled={busy || full} onClick={() => act({ action: 'respond', request: i.id, accept: true })}>Terima</button>
+                    <button className="btn ghost sm" disabled={busy} onClick={() => act({ action: 'respond', request: i.id, accept: false })}>Tolak</button>
+                  </span>
+                </div>
+              ))}
+            </div>}
+            {out ? (
+              <div className="invite">
+                <span>Menunggu jawapan <b>{out.other.nama}</b>. Jemputan akan dipaparkan bila dia log masuk.</span>
+                <button className="btn ghost sm" disabled={busy} onClick={() => act({ action: 'cancel', request: out.id })}>Batal jemputan</button>
+              </div>
+            ) : full ? <p className="muted" style={{ margin: 0 }}>Kategori ini sudah penuh.</p> : (
+              <form style={{ display: 'grid', gap: 8 }} onSubmit={ev => { ev.preventDefault(); if (pick) act({ action: 'invite', to: pick }).then(r => { if (r) setPick(''); }); }}>
+                <b>Jemput rakan sekelas</b>
+                <input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Cari nama atau kumpulan" aria-label="Cari rakan" />
+                <select value={pick} onChange={ev => setPick(ev.target.value)} aria-label="Pilih rakan" required>
+                  <option value="">— Pilih rakan ({options.length}) —</option>
+                  {options.map(m => <option key={m.id} value={m.id}>{m.nama} · {m.kumpulan}</option>)}
+                </select>
+                {e.kind === 'mixed' && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Campuran: seorang lelaki dan seorang perempuan.</p>}
+                <div><button className="btn" disabled={busy || !pick}>Hantar jemputan</button></div>
+              </form>
+            )}
+          </>
+        )
+      ) : <p className="muted" style={{ margin: 0 }}>Anda tidak menyertai kategori ini.</p>}
+
+      {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+
+      {status === 'daftar' && e.entries.length > 0 && (
+        <details><summary>Senarai peserta ({e.entries.length})</summary>
+          <ol style={{ margin: '8px 0 0', paddingLeft: 22, display: 'grid', gap: 3, fontSize: 14 }}>
+            {e.entries.map(x => <li key={x.id}>{x.p1.nama}{x.p2 ? ` & ${x.p2.nama}` : ''}</li>)}
+          </ol>
+        </details>
+      )}
+      {(status === 'undi' || status === 'tamat') && <DrawView e={e} me={me.id} started />}
+
+      {ask && <Confirm title={`Tarik diri daripada ${KIND_LABEL[e.kind]}?`} msg={partner ? `Pasangan anda dengan ${partner.nama} akan dibubarkan.` : 'Anda boleh mendaftar semula selagi pendaftaran dibuka.'}
+        okText="Tarik diri" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); act({ action: 'leave' }); }} />}
+    </div>
+  );
+}

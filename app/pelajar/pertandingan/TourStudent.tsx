@@ -122,7 +122,7 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
               </div>
             ) : full ? <p className="muted" style={{ margin: 0 }}>Kategori ini sudah penuh.</p> : (
               <form style={{ display: 'grid', gap: 8 }} onSubmit={ev => { ev.preventDefault(); if (pick) act({ action: 'invite', to: pick }).then(r => { if (r) setPick(''); }); }}>
-                <b>Jemput rakan sekelas</b>
+                <b>Cari pasangan beregu</b>
                 <input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Cari nama atau kumpulan" aria-label="Cari rakan" />
                 <select value={pick} onChange={ev => setPick(ev.target.value)} aria-label="Pilih rakan" required>
                   <option value="">— Pilih rakan ({options.length}) —</option>

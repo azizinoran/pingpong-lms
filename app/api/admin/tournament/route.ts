@@ -6,7 +6,7 @@ import { buildPool, pickRandom } from '@/lib/tournament';
 import { Format, KIND_LABEL, KINDS, Kind, TStatus } from '@/lib/tourney';
 
 type EvIn = { kind?: Kind; on?: boolean; format?: Format; groups?: number; bracket?: number };
-type B = { action?: string; id?: string; name?: string; events?: EvIn[]; status?: TStatus; event?: string; entry?: string };
+type B = { action?: string; id?: string; name?: string; multi?: boolean; events?: EvIn[]; status?: TStatus; event?: string; entry?: string };
 const uuid = (x: unknown) => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, 'Data tidak sah'); return s; };
 const NEXT: Record<TStatus, TStatus[]> = { draf: ['daftar'], daftar: ['draf', 'undi'], undi: ['daftar', 'tamat'], tamat: ['undi'] };
 
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
           const name = String(b.name ?? '').trim().slice(0, 100);
           if (!name) throw new HttpError(400, 'Sila isi nama pertandingan.');
           const evs = cleanEvents(b.events).filter(e => e.on);
-          const [t] = await tx<{ id: string }[]>`insert into tournaments (term_id, name) values (${T}, ${name}) returning id`;
+          const [t] = await tx<{ id: string }[]>`insert into tournaments (term_id, name, multi_event) values (${T}, ${name}, ${!!b.multi}) returning id`;
           for (const e of evs) await tx`insert into t_events (tournament_id, kind, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.format}, ${e.groups}, ${e.bracket})`;
           return ok({ id: t.id });
         }
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
           if (t.status === 'undi' || t.status === 'tamat') throw new HttpError(400, 'Tetapan tidak boleh diubah selepas undian bermula. Kembali ke peringkat Pendaftaran dahulu.');
           const name = String(b.name ?? '').trim().slice(0, 100);
           if (!name) throw new HttpError(400, 'Sila isi nama pertandingan.');
-          await tx`update tournaments set name = ${name} where id = ${t.id}`;
+          await tx`update tournaments set name = ${name}, multi_event = ${!!b.multi} where id = ${t.id}`;
           for (const e of cleanEvents(b.events)) {
             if (e.on) {
               await tx`insert into t_events (tournament_id, kind, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.format}, ${e.groups}, ${e.bracket})

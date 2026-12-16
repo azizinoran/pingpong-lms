@@ -35,7 +35,7 @@ export default function TourAdmin({ tours, termName }: { tours: Tour[]; termName
       </div>
       {msg && <p className={msg.ok ? 'okmsg' : 'err'} role="status">{msg.t}</p>}
       {creating && <SetupForm title="Pertandingan baru" busy={busy} onCancel={tours.length ? () => setCreating(false) : undefined}
-        onSave={async (name, events) => { if (await run(() => api({ action: 'create', name, events }), 'Pertandingan dicipta (Draf). Tekan "Buka pendaftaran" bila sedia.')) setCreating(false); }} />}
+        onSave={async (name, events, multi) => { if (await run(() => api({ action: 'create', name, events, multi }), 'Pertandingan dicipta (Draf). Tekan "Buka pendaftaran" bila sedia.')) setCreating(false); }} />}
       {tours.map(t => <TourCard key={t.id} t={t} {...ctx} />)}
       {ask && <Confirm title={ask.title} msg={ask.msg} okText={ask.ok} onCancel={() => setAsk(null)}
         onOk={() => { const a = ask; setAsk(null); run(a.run, 'Selesai.'); }} />}
@@ -44,19 +44,25 @@ export default function TourAdmin({ tours, termName }: { tours: Tour[]; termName
 }
 
 function SetupForm({ title, init, busy, onSave, onCancel }: {
-  title: string; init?: { name: string; events: TEvent[] }; busy: boolean;
-  onSave: (name: string, events: EvForm[]) => void; onCancel?: () => void;
+  title: string; init?: { name: string; multi: boolean; events: TEvent[] }; busy: boolean;
+  onSave: (name: string, events: EvForm[], multi: boolean) => void; onCancel?: () => void;
 }) {
   const [name, setName] = useState(init?.name || 'Pertandingan Pingpong Dalaman');
+  const [multi, setMulti] = useState(init?.multi ?? false);
   const [evs, setEvs] = useState<EvForm[]>(KINDS.map(k => {
     const e = init?.events.find(x => x.kind === k);
     return e ? { kind: k, on: true, format: e.format, groups: e.groups, bracket: e.bracket } : { kind: k, on: !init, format: 'kalah', groups: 8, bracket: 32 };
   }));
   const upd = (k: Kind, p: Partial<EvForm>) => setEvs(v => v.map(e => e.kind === k ? { ...e, ...p } : e));
   return (
-    <form className="card edit" style={{ marginBottom: 16 }} onSubmit={e => { e.preventDefault(); onSave(name, evs); }}>
+    <form className="card edit" style={{ marginBottom: 16 }} onSubmit={e => { e.preventDefault(); onSave(name, evs, multi); }}>
       <h2 style={{ fontSize: 24 }}>{title}</h2>
       <label className="f">Nama pertandingan<input value={name} onChange={e => setName(e.target.value)} maxLength={100} required /></label>
+      <label className="item" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+        <input type="checkbox" checked={multi} onChange={e => setMulti(e.target.checked)} style={{ width: 20, minHeight: 20, marginTop: 2 }} />
+        <span><b>Benarkan pelajar menyertai lebih daripada satu kategori</b>
+          <span className="muted" style={{ display: 'block', fontSize: 14 }}>{multi ? 'Pelajar boleh main Perseorangan, Beregu dan Campuran sekali gus.' : 'Tidak ditanda: setiap pelajar hanya boleh menyertai SATU kategori (cth. sudah main Perseorangan, tidak boleh main Beregu). Sesuai untuk kelas yang ramai.'}</span></span>
+      </label>
       <div className="row2">
         {evs.map(e => (
           <fieldset key={e.kind} className="item" style={{ margin: 0 }}>
@@ -89,12 +95,12 @@ function TourCard({ t, busy, run, setAsk }: { t: Tour; busy: boolean; run: (fn: 
   const status = (to: TStatus) => () => api({ action: 'status', id: t.id, status: to });
   const total = t.events.reduce((n, e) => n + e.entries.length, 0);
   if (editing) return <SetupForm title={`Ubah tetapan: ${t.name}`} init={t} busy={busy} onCancel={() => setEditing(false)}
-    onSave={async (name, events) => { if (await run(() => api({ action: 'update', id: t.id, name, events }), 'Tetapan disimpan.')) setEditing(false); }} />;
+    onSave={async (name, events, multi) => { if (await run(() => api({ action: 'update', id: t.id, name, events, multi }), 'Tetapan disimpan.')) setEditing(false); }} />;
 
   return (
     <section className="card tcard" style={{ marginBottom: 16 }}>
       <div className="evhead">
-        <h2 style={{ fontSize: 28, margin: 0 }}>{t.name}</h2>
+        <div><h2 style={{ fontSize: 28, margin: 0 }}>{t.name}</h2><span className="muted" style={{ fontSize: 14 }}>{t.multi ? 'Pelajar boleh menyertai lebih daripada satu kategori' : 'Satu kategori sahaja bagi setiap pelajar'}</span></div>
         <div className="steps" aria-label="Peringkat pertandingan">
           {STEPS.map((s, i) => <span key={s} className={'st' + (s === t.status ? ' on' : STEPS.indexOf(t.status) > i ? ' done' : '')}>{i + 1}. {STATUS_LABEL[s]}</span>)}
         </div>

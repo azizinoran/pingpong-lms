@@ -39,8 +39,8 @@ type Row = { id: string; event_id: string; slot: string | null; drawn_at: string
 /** Semua pertandingan bagi satu sesi, dengan kategori dan penyertaan. */
 export async function getTours(tid: number, publicOnly = false): Promise<Tour[]> {
   const sql = db();
-  const tours = await sql<{ id: string; name: string; status: Tour['status']; created_at: string }[]>`
-    select id, name, status, created_at from tournaments where term_id = ${tid}
+  const tours = await sql<{ id: string; name: string; status: Tour['status']; multi: boolean; created_at: string }[]>`
+    select id, name, status, multi_event as multi, created_at from tournaments where term_id = ${tid}
     ${publicOnly ? sql`and status <> 'draf'` : sql``} order by created_at desc`;
   if (!tours.length) return [];
   const ids = tours.map(t => t.id);

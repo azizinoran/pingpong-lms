@@ -435,6 +435,8 @@ create table if not exists tournaments (
   created_at timestamptz not null default now()
 );
 create index if not exists tournaments_term_idx on tournaments (term_id);
+-- false = setiap pelajar hanya boleh menyertai SATU kategori dalam pertandingan ini
+alter table tournaments add column if not exists multi_event boolean not null default false;
 
 -- Kategori: single = Perseorangan, double = Beregu, mixed = Campuran
 create table if not exists t_events (

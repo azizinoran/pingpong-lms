@@ -6,7 +6,7 @@ import { pickRandom } from '@/lib/tournament';
 import { KIND_LABEL, Kind, mixedOk } from '@/lib/tourney';
 
 type B = { action?: string; event?: string; to?: string; request?: string; accept?: boolean };
-type Ev = { id: string; kind: Kind; format: string; bracket: number; pool: string[]; status: string; term_id: number };
+type Ev = { id: string; tournament_id: string; kind: Kind; format: string; bracket: number; pool: string[]; status: string; term_id: number; multi: boolean };
 const uuid = (x: unknown, what = 'Data') => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, `${what} tidak sah`); return s; };
 
 export async function POST(req: Request) {
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     return await sql.begin(async tx => {
       /** Kunci baris kategori supaya tindakan serentak (cth. dua pelajar terima jemputan) diproses satu demi satu. */
       const lockEvent = async (id: string) => {
-        const [e] = await tx<Ev[]>`select e.id, e.kind, e.format, e.bracket, e.pool, t.status, t.term_id
+        const [e] = await tx<Ev[]>`select e.id, e.tournament_id, e.kind, e.format, e.bracket, e.pool, t.status, t.term_id, t.multi_event as multi
           from t_events e join tournaments t on t.id = e.tournament_id where e.id = ${id} for update of e`;
         if (!e || e.term_id !== me.tid) throw new HttpError(404, 'Kategori pertandingan tidak ditemui.');
         return e;
@@ -34,6 +34,20 @@ export async function POST(req: Request) {
         const [c] = await tx<{ n: number }[]>`select count(*)::int as n from t_entries where event_id = ${e.id}`;
         if (c.n >= e.bracket) throw new HttpError(409, `Kategori ${KIND_LABEL[e.kind]} sudah penuh (${e.bracket} penyertaan).`);
       };
+      /** Jika pensyarah hadkan satu kategori: semak pelajar belum menyertai kategori lain dalam pertandingan yang sama. */
+      const needFree = async (e: Ev, sid: string, who: string) => {
+        if (e.multi) return;
+        const [o] = await tx<{ kind: Kind }[]>`select v.kind from t_entries x join t_events v on v.id = x.event_id
+          where v.tournament_id = ${e.tournament_id} and v.id <> ${e.id} and (x.p1 = ${sid} or x.p2 = ${sid}) limit 1`;
+        if (o) throw new HttpError(409, `${who} sudah menyertai kategori ${KIND_LABEL[o.kind]}. Pertandingan ini hanya membenarkan satu kategori bagi setiap pelajar.`);
+      };
+      /** Selepas menyertai satu kategori (mod satu kategori), batalkan jemputan yang menunggu dalam kategori lain. */
+      const dropOther = async (e: Ev, ids: string[]) => {
+        if (e.multi) return;
+        await tx`update t_requests set status = 'cancelled', responded_at = now() where status = 'pending'
+          and event_id in (select id from t_events where tournament_id = ${e.tournament_id} and id <> ${e.id})
+          and (from_id in ${tx(ids)} or to_id in ${tx(ids)})`;
+      };
       const nameOf = async (sid: string) => {
         const [s] = await tx<{ nama: string; term_id: number }[]>`select nama, term_id from students where id = ${sid}`;
         if (!s || s.term_id !== me.tid) throw new HttpError(404, 'Pelajar tidak ditemui dalam kelas ini.');
@@ -46,8 +60,10 @@ export async function POST(req: Request) {
           needOpen(e);
           if (e.kind !== 'single') throw new HttpError(400, 'Kategori ini memerlukan rakan. Hantar jemputan kepada rakan sekelas.');
           if (await entryOf(e.id, me.sid)) throw new HttpError(409, 'Anda sudah mendaftar dalam kategori ini.');
+          await needFree(e, me.sid, 'Anda');
           await needRoom(e);
           await tx`insert into t_entries (event_id, p1) values (${e.id}, ${me.sid})`;
+          await dropOther(e, [me.sid]);
           return ok();
         }
         case 'leave': {
@@ -67,6 +83,8 @@ export async function POST(req: Request) {
           if (await entryOf(e.id, me.sid)) throw new HttpError(409, 'Anda sudah ada pasangan dalam kategori ini.');
           const toName = await nameOf(to);
           if (await entryOf(e.id, to)) throw new HttpError(409, `${toName} sudah ada pasangan dalam kategori ${KIND_LABEL[e.kind]}.`);
+          await needFree(e, me.sid, 'Anda');
+          await needFree(e, to, toName);
           if (e.kind === 'mixed' && !mixedOk(me.nama, toName)) throw new HttpError(400, 'Campuran mesti seorang lelaki dan seorang perempuan.');
           const [rev] = await tx`select id from t_requests where event_id = ${e.id} and from_id = ${to} and to_id = ${me.sid} and status = 'pending'`;
           if (rev) throw new HttpError(409, `${toName} sudah menjemput anda. Terima jemputannya di bahagian "Jemputan untuk anda".`);
@@ -98,8 +116,12 @@ export async function POST(req: Request) {
             await tx`update t_requests set status = 'cancelled', responded_at = now() where id = ${r.id}`;
             return ok({ note: 'Rakan ini sudah berpasangan dengan orang lain.' });
           }
+          await needFree(e, me.sid, 'Anda');
+          const [fn] = await tx<{ nama: string }[]>`select nama from students where id = ${r.from_id}`;
+          await needFree(e, r.from_id, fn?.nama || 'Rakan anda');
           await needRoom(e);
           await tx`insert into t_entries (event_id, p1, p2) values (${e.id}, ${r.from_id}, ${me.sid})`;
+          await dropOther(e, [r.from_id, me.sid]);
           await tx`update t_requests set status = 'accepted', responded_at = now() where id = ${r.id}`;
           await tx`update t_requests set status = 'cancelled', responded_at = now() where event_id = ${e.id} and status = 'pending'
             and (from_id in (${r.from_id}, ${me.sid}) or to_id in (${r.from_id}, ${me.sid}))`;

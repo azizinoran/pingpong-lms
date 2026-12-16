@@ -11,7 +11,7 @@ export const ROUND_NAME: Record<number, string> = { 8: 'Suku Akhir', 16: 'Pusing
 export type Person = { id: string; nama: string; kumpulan: string };
 export type Entry = { id: string; p1: Person; p2: Person | null; slot: string | null; drawn_at: string | null };
 export type TEvent = { id: string; kind: Kind; format: Format; groups: number; bracket: number; poolLeft: number; pool: string[]; entries: Entry[] };
-export type Tour = { id: string; name: string; status: TStatus; created_at: string; events: TEvent[] };
+export type Tour = { id: string; name: string; status: TStatus; multi: boolean; created_at: string; events: TEvent[] };
 
 /** Jantina daripada nama Melayu: BIN = lelaki, BINTI = perempuan (null jika tidak pasti). */
 export function gender(nama: string): 'L' | 'P' | null {

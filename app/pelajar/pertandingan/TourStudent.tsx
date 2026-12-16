@@ -21,12 +21,17 @@ export default function TourStudent({ tour, me, mates, invites }: {
       </div>
       {tour.status === 'daftar' && <p className="muted" style={{ margin: 0 }}>Daftar dalam kategori yang anda mahu. Untuk Beregu dan Campuran, jemput seorang rakan sekelas. Rakan anda perlu log masuk dan menerima jemputan itu.</p>}
       {tour.status === 'undi' && <p className="muted" style={{ margin: 0 }}>Pendaftaran ditutup. Tekan <b>Undi</b> untuk mengetahui kedudukan anda.</p>}
-      {tour.events.map(e => <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} />)}
+      {!tour.multi && <p className="note" style={{ margin: 0 }}>Setiap pelajar hanya boleh menyertai <b>satu kategori</b> dalam pertandingan ini.</p>}
+      {tour.events.map(e => {
+        const other = tour.multi ? null : tour.events.find(o => o.id !== e.id && o.entries.some(x => x.p1.id === me.id || x.p2?.id === me.id));
+        const busyElsewhere = tour.multi ? new Set<string>() : new Set(tour.events.filter(o => o.id !== e.id).flatMap(o => o.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])));
+        return <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} other={other ? KIND_LABEL[other.kind] : null} elsewhere={busyElsewhere} />;
+      })}
     </section>
   );
 }
 
-function EventBox({ e, status, me, mates, invites }: { e: TEvent; status: Tour['status']; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] } }) {
+function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEvent; status: Tour['status']; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] }; other: string | null; elsewhere: Set<string> }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -42,7 +47,7 @@ function EventBox({ e, status, me, mates, invites }: { e: TEvent; status: Tour['
   const out = invites.outgoing.find(i => i.event_id === e.id);
   const taken = useMemo(() => new Set(e.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])), [e.entries]);
   const myG = gender(me.nama);
-  const options = mates.filter(m => !taken.has(m.id) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
+  const options = mates.filter(m => !taken.has(m.id) && !elsewhere.has(m.id) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
     .filter(m => !q || (m.nama + ' ' + m.kumpulan).toLowerCase().includes(q.toLowerCase()));
   const full = e.format === 'kalah' && e.entries.length >= e.bracket;
 
@@ -85,6 +90,8 @@ function EventBox({ e, status, me, mates, invites }: { e: TEvent; status: Tour['
                   : <p className="muted" style={{ margin: 0 }}>Anda belum diundi.</p>
           )}
         </>
+      ) : status === 'daftar' && other ? (
+        <p className="muted" style={{ margin: 0 }}>Anda sudah menyertai kategori <b>{other}</b>. Tarik diri daripada kategori itu dahulu jika mahu bermain dalam {KIND_LABEL[e.kind]}.</p>
       ) : status === 'daftar' ? (
         e.kind === 'single' ? (
           <div><button className="btn" disabled={busy || full} onClick={() => act({ action: 'join' })}>{full ? 'Penuh' : 'Daftar Perseorangan'}</button>

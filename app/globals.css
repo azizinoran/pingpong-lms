@@ -161,3 +161,10 @@ td.pass{color:var(--ok);font-weight:600}td.fail{color:var(--bad);font-weight:600
 
 .warnbox{background:#fff3c4;color:#5b4300;border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:12px}
 .vid .need{display:inline-block;background:#ffedd5;color:#7c2d12;font-weight:600;font-size:12px;border-radius:99px;padding:1px 8px;margin-right:6px}
+.g-a{color:var(--ok);font-weight:600}.g-b{color:light-dark(#b45309,#fbbf24);font-weight:600}.g-c{color:var(--bad);font-weight:600}
+td.strong{font-weight:700}
+.gb sup{font-size:10px;color:var(--mute);margin-left:1px}
+.gb tfoot td{border-top:2px solid var(--line);border-bottom:0}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer;text-align:left}
+.linkbtn:hover{text-decoration-color:var(--ball)}
+@media print{.gb{border:0;padding:0}.gb table{font-size:10px}.gb th,.gb td{padding:3px 4px}.linkbtn{text-decoration:none}.pagehead h1{font-size:22px}}

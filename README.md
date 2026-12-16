@@ -15,6 +15,7 @@ Dibina dengan **Next.js 15 + PostgreSQL (Neon)**, dan di-deploy di **Vercel**.
 
 **Pensyarah** (`/pensyarah`)
 - **Ringkasan**: KPI kelas, graf kadar siap kuiz dan purata markah setiap minggu, taburan markah, kemajuan ikut kumpulan, serta senarai pelajar yang belum log masuk, ketinggalan, atau mempunyai purata bawah 50%.
+- **Markah**: buku markah M1–M14 (markah tertinggi setiap minggu), purata kuiz dijawab, markah keseluruhan, pemberat ke markah kursus, purata kelas, sejarah setiap cubaan pelajar, eksport CSV dan cetak.
 - **Pelajar**: import dari Excel (salin-tampal) atau CSV, jadual minit dan markah setiap minggu, status daftar setiap pelajar, eksport CSV, reset kata laluan, reset kuiz, padam pelajar.
 - **Kandungan & tetapan**: tambah, ubah, susun atau padam video YouTube; urus bank soalan; tetapkan tarikh buka minggu dan bilangan soalan kuiz; ubah syarat minit dan % tontonan, serta bilangan cubaan kuiz.
 

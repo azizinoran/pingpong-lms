@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const T = [['/pensyarah', 'Ringkasan'], ['/pensyarah/pelajar', 'Pelajar'], ['/pensyarah/kandungan', 'Kandungan & tetapan']];
+const T = [['/pensyarah', 'Ringkasan'], ['/pensyarah/markah', 'Markah'], ['/pensyarah/pelajar', 'Pelajar'], ['/pensyarah/kandungan', 'Kandungan & tetapan']];
 
 export default function Tabs() {
   const p = usePathname();

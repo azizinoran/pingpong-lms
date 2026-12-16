@@ -3,12 +3,14 @@ import { body, handle, ok } from '@/lib/api';
 import { HttpError } from '@/lib/session';
 import { requireAdminWrite } from '@/lib/term';
 import { buildPool, pickRandom } from '@/lib/tournament';
-import { CATS, Format, Gender, Kind, TStatus, catLabel } from '@/lib/tourney';
+import { dispatch, finish, generate, reassignUmpire, resetDownstream, resolve } from '@/lib/matches';
+import { CATS, Format, Gender, Kind, TStatus, catLabel, checkSets } from '@/lib/tourney';
 
 type EvIn = { kind?: Kind; gender?: Gender; on?: boolean; format?: Format; groups?: number; bracket?: number };
-type B = { action?: string; id?: string; name?: string; multi?: boolean; events?: EvIn[]; status?: TStatus; event?: string; entry?: string };
+type B = { action?: string; id?: string; name?: string; multi?: boolean; events?: EvIn[]; status?: TStatus; event?: string; entry?: string;
+  match?: string; sets?: unknown; walkover?: number; student?: string | null; tables?: number; minutes?: number };
 const uuid = (x: unknown) => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, 'Data tidak sah'); return s; };
-const NEXT: Record<TStatus, TStatus[]> = { draf: ['daftar'], daftar: ['draf', 'undi'], undi: ['daftar', 'tamat'], tamat: ['undi'] };
+const NEXT: Record<TStatus, TStatus[]> = { draf: ['daftar'], daftar: ['draf', 'undi'], undi: ['daftar', 'main', 'tamat'], main: ['undi', 'tamat'], tamat: ['undi', 'main'] };
 
 function cleanEvents(list: EvIn[] | undefined) {
   const out = CATS.map(({ kind: k, gender: g }) => {
@@ -88,6 +90,22 @@ export async function POST(req: Request) {
               select id, kind, gender, format, groups, bracket from t_events where tournament_id = ${t.id} for update`;
             for (const e of evs) await reset(e);
           }
+          if (to === 'main' && t.status === 'undi') {
+            await tx`update tournaments set status = 'main' where id = ${t.id}`;
+            await generate(tx, t.id);
+            await dispatch(tx, { tid: t.id, termId: T });
+            return ok();
+          }
+          if (to === 'main' && t.status === 'tamat') {
+            const [c] = await tx<{ n: number }[]>`select count(*)::int as n from t_matches where event_id in (select id from t_events where tournament_id = ${t.id})`;
+            if (!c.n) throw new HttpError(400, 'Belum ada perlawanan. Kembali ke Undian dahulu.');
+            await tx`update tournaments set status = 'main' where id = ${t.id}`;
+            await dispatch(tx, { tid: t.id, termId: T });
+            return ok();
+          }
+          if (to === 'undi' && (t.status === 'main' || t.status === 'tamat')) {
+            await tx`delete from t_matches where event_id in (select id from t_events where tournament_id = ${t.id})`;
+          }
           if (to === 'daftar' && t.status === 'undi') {
             await tx`update t_entries set slot = null, drawn_at = null where event_id in (select id from t_events where tournament_id = ${t.id})`;
             await tx`update t_events set pool = '{}' where tournament_id = ${t.id}`;
@@ -118,10 +136,63 @@ export async function POST(req: Request) {
           const [x] = await tx<{ event_id: string }[]>`select event_id from t_entries where id = ${uuid(b.entry)}`;
           if (!x) return ok();
           const e = await event(x.event_id);
-          if (e.status === 'tamat') throw new HttpError(400, 'Pertandingan sudah selesai.');
+          if (e.status === 'tamat' || e.status === 'main') throw new HttpError(400, 'Penyertaan tidak boleh dibuang selepas perlawanan bermula. Kembali ke peringkat Undian dahulu.');
           await tx`delete from t_entries where id = ${uuid(b.entry)}`;
           if (e.status === 'undi') { await reset(e); return ok({ note: 'Undian kategori ini telah diset semula.' }); }
           return ok();
+        }
+        case 'tables': {
+          const t = await tour(uuid(b.id));
+          const n = Math.max(1, Math.min(30, Math.round(Number(b.tables) || 0)));
+          const mins = Math.max(5, Math.min(60, Math.round(Number(b.minutes) || 15)));
+          await tx`update tournaments set tables = ${n}, match_minutes = ${mins} where id = ${t.id}`;
+          await dispatch(tx, { tid: t.id, termId: T });
+          return ok();
+        }
+        case 'dispatch': {
+          const t = await tour(uuid(b.id));
+          await dispatch(tx, { tid: t.id, termId: T });
+          return ok();
+        }
+        case 'score': case 'reumpire': case 'uncall': case 'undo': {
+          const [m] = await tx<{ id: string; tid: string; status: string; event_id: string; round: number; num: number; grp: string | null; umpire: string | null; format: string; tstatus: string }[]>`
+            select m.id, t.id as tid, m.status, m.event_id, m.round, m.num, m.grp, m.umpire, e.format, t.status as tstatus
+            from t_matches m join t_events e on e.id = m.event_id join tournaments t on t.id = e.tournament_id
+            where m.id = ${uuid(b.match)} and t.term_id = ${T}`;
+          if (!m) throw new HttpError(404, 'Perlawanan tidak ditemui.');
+          await tour(m.tid); // kunci baris pertandingan
+          const c = { tid: m.tid, termId: T };
+          if (b.action === 'score') {
+            if (!['sedia', 'main', 'selesai'].includes(m.status)) throw new HttpError(400, 'Perlawanan ini belum mempunyai dua pemain.');
+            if (b.walkover === 1 || b.walkover === 2) { await finish(tx, c, m.id, b.walkover, null, 'pensyarah'); return ok(); }
+            const r = checkSets(b.sets);
+            if ('error' in r) throw new HttpError(400, r.error);
+            await finish(tx, c, m.id, r.win, r.sets, 'pensyarah');
+            return ok();
+          }
+          if (b.action === 'reumpire') {
+            let manual: string | null = null;
+            if (b.student) {
+              const [s] = await tx`select id from students where id = ${uuid(b.student)} and term_id = ${T}`;
+              if (!s) throw new HttpError(404, 'Pelajar tidak ditemui.');
+              manual = String(b.student);
+            }
+            const u = await reassignUmpire(tx, c, m.id, manual ? null : m.umpire, manual);
+            return ok({ note: u ? 'Umpire ditukar.' : 'Tiada calon umpire yang lapang. Pilih secara manual.' });
+          }
+          if (b.action === 'uncall') {
+            if (m.status !== 'main') throw new HttpError(400, 'Perlawanan ini tidak sedang berlangsung.');
+            const [s] = await tx<{ s: number }[]>`select coalesce(max(m.seq), 0)::int + 1 as s from t_matches m join t_events e on e.id = m.event_id where e.tournament_id = ${m.tid}`;
+            await tx`update t_matches set status = 'sedia', table_no = null, umpire = null, called_at = null, declined = '{}', seq = ${s.s} where id = ${m.id}`;
+            await dispatch(tx, c);
+            return ok({ note: 'Perlawanan dipulangkan ke hujung giliran.' });
+          }
+          // undo: batalkan keputusan
+          if (m.status !== 'selesai') throw new HttpError(400, 'Perlawanan ini belum ada keputusan.');
+          if (m.format === 'kalah') await resetDownstream(tx, m);
+          await tx`update t_matches set status = 'sedia', winner = null, sets = null, walkover = false, finished_at = null, table_no = null, umpire = null, scored_by = null where id = ${m.id}`;
+          if (m.format === 'kalah') await resolve(tx, m.event_id);
+          return ok({ note: 'Keputusan dibatalkan. Perlawanan kembali ke giliran.' });
         }
         case 'delete': {
           const t = await tour(uuid(b.id));

@@ -4,16 +4,18 @@ import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
 import Confirm from '@/components/Confirm';
 import DrawView from '@/components/DrawView';
-import { CATS, Format, Gender, Kind, ROUND_NAME, STATUS_LABEL, TEvent, TStatus, Tour, catKey, catLabel, matchOf } from '@/lib/tourney';
+import { CATS, Format, Gender, Kind, Person, ROUND_NAME, STATUS_LABEL, TEvent, TStatus, Tour, catKey, catLabel, matchOf } from '@/lib/tourney';
+import MatchAdmin from './MatchAdmin';
+import AutoRefresh from '@/components/AutoRefresh';
 
 type EvForm = { kind: Kind; gender: Gender; on: boolean; format: Format; groups: number; bracket: number };
 type Ask = { title: string; msg: string; ok: string; run: () => Promise<unknown> };
-const STEPS: TStatus[] = ['draf', 'daftar', 'undi', 'tamat'];
+const STEPS: TStatus[] = ['draf', 'daftar', 'undi', 'main', 'tamat'];
 const api = (data: Record<string, unknown>) => post('/api/admin/tournament', data);
 const fmt = (e: { format: Format; groups: number; bracket: number }) => e.format === 'liga' ? (e.groups === 1 ? 'Liga · semua bertemu semua' : `Liga kumpulan · ${e.groups} kumpulan`) : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
 
 type Counts = { L: number; P: number; u: number };
-export default function TourAdmin({ tours, termName, counts }: { tours: Tour[]; termName: string; counts: Counts }) {
+export default function TourAdmin({ tours, termName, counts, students }: { tours: Tour[]; termName: string; counts: Counts; students: Person[] }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,8 @@ export default function TourAdmin({ tours, termName, counts }: { tours: Tour[]; 
       {msg && <p className={msg.ok ? 'okmsg' : 'err'} role="status">{msg.t}</p>}
       {creating && <SetupForm title="Pertandingan baru" counts={counts} busy={busy} onCancel={tours.length ? () => setCreating(false) : undefined}
         onSave={async (name, events, multi) => { if (await run(() => api({ action: 'create', name, events, multi }), 'Pertandingan dicipta (Draf). Tekan "Buka pendaftaran" bila sedia.')) setCreating(false); }} />}
-      {tours.map(t => <TourCard key={t.id} t={t} counts={counts} {...ctx} />)}
+      {tours.some(t => t.status === 'main') && <AutoRefresh ms={15000} />}
+      {tours.map(t => <TourCard key={t.id} t={t} counts={counts} students={students} {...ctx} />)}
       {ask && <Confirm title={ask.title} msg={ask.msg} okText={ask.ok} onCancel={() => setAsk(null)}
         onOk={() => { const a = ask; setAsk(null); run(a.run, 'Selesai.'); }} />}
     </>
@@ -93,7 +96,7 @@ function SetupForm({ title, init, counts, busy, onSave, onCancel }: {
   );
 }
 
-function TourCard({ t, counts, busy, run, setAsk }: { t: Tour; counts: Counts; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>; setAsk: (a: Ask) => void }) {
+function TourCard({ t, counts, students, busy, run, setAsk }: { t: Tour; counts: Counts; students: Person[]; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>; setAsk: (a: Ask) => void }) {
   const [editing, setEditing] = useState(false);
   const status = (to: TStatus) => () => api({ action: 'status', id: t.id, status: to });
   const total = t.events.reduce((n, e) => n + e.entries.length, 0);
@@ -115,8 +118,20 @@ function TourCard({ t, counts, busy, run, setAsk }: { t: Tour; counts: Counts; b
           msg: `${total} penyertaan akan dikunci. Jemputan pasangan yang belum dijawab akan dibatalkan. Pelajar kemudian boleh menekan Undi.`,
           ok: 'Mulakan undian', run: status('undi')
         })}>Tutup pendaftaran & mulakan undian</button>}
-        {t.status === 'undi' && <button className="btn" disabled={busy} onClick={() => run(status('tamat'), 'Pertandingan ditanda selesai. Keputusan undian kekal dipaparkan.')}>Tanda selesai</button>}
-        {t.status === 'tamat' && <button className="btn ghost" disabled={busy} onClick={() => run(status('undi'), 'Peringkat undian dibuka semula.')}>Buka semula undian</button>}
+        {t.status === 'undi' && <button className="btn" disabled={busy} onClick={() => setAsk({
+          title: 'Mulakan perlawanan?', msg: `Sistem akan menjana semua perlawanan dan memanggil perlawanan pertama ke ${t.tables} meja, dengan umpire dilantik secara automatik. Bilangan meja boleh diubah selepas ini. Semua penyertaan mesti sudah diundi.`,
+          ok: 'Mulakan perlawanan', run: status('main')
+        })}>▶ Mulakan perlawanan</button>}
+        {t.status === 'main' && <button className="btn ghost" disabled={busy} onClick={() => setAsk({
+          title: 'Tanda pertandingan selesai?', msg: 'Tiada lagi perlawanan dipanggil. Keputusan kekal dipaparkan dan boleh dibuka semula.', ok: 'Tanda selesai', run: status('tamat')
+        })}>Tanda selesai</button>}
+        {t.status === 'undi' && <button className="btn ghost" disabled={busy} onClick={() => run(status('tamat'), 'Pertandingan ditanda selesai.')}>Tanda selesai</button>}
+        {t.status === 'tamat' && (t.events.some(e => e.matches.length)
+          ? <button className="btn ghost" disabled={busy} onClick={() => run(status('main'), 'Perlawanan disambung semula.')}>Sambung perlawanan</button>
+          : <button className="btn ghost" disabled={busy} onClick={() => run(status('undi'), 'Peringkat undian dibuka semula.')}>Buka semula undian</button>)}
+        {(t.status === 'main' || t.status === 'tamat') && <button className="btn ghost" disabled={busy} onClick={() => setAsk({
+          title: 'Kembali ke undian?', msg: 'SEMUA perlawanan dan keputusan akan dipadam. Keputusan undian (kumpulan/petak) kekal.', ok: 'Padam perlawanan', run: status('undi')
+        })}>Kembali ke undian</button>}
         {t.status === 'daftar' && <button className="btn ghost" disabled={busy} onClick={() => run(status('draf'), 'Dikembalikan ke Draf. Pelajar tidak lagi nampak pertandingan ini.')}>Kembali ke draf</button>}
         {t.status === 'undi' && <button className="btn ghost" disabled={busy} onClick={() => setAsk({
           title: 'Kembali ke pendaftaran?', msg: 'Semua keputusan undian akan dikosongkan dan pendaftaran dibuka semula.', ok: 'Kembali ke pendaftaran', run: status('daftar')
@@ -127,7 +142,9 @@ function TourCard({ t, counts, busy, run, setAsk }: { t: Tour; counts: Counts; b
           run: () => api({ action: 'delete', id: t.id })
         })}>Padam</button>
       </div>
-      {t.events.map(e => <EventAdmin key={e.id} e={e} status={t.status} busy={busy} run={run} setAsk={setAsk} />)}
+      {(t.status === 'main' || (t.status === 'tamat' && t.events.some(e => e.matches.length)))
+        ? <MatchAdmin t={t} run={run} api={api} busy={busy} students={students} />
+        : t.events.map(e => <EventAdmin key={e.id} e={e} status={t.status} busy={busy} run={run} setAsk={setAsk} />)}
     </section>
   );
 }

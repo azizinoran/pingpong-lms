@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
 import Confirm from '@/components/Confirm';
 import DrawView from '@/components/DrawView';
+import PlayView from './PlayView';
 import type { Invite } from '@/lib/tournament';
 import { LETTERS, Person, ROUND_NAME, STATUS_LABEL, Sex, TEvent, Tour, catLabel, eligible, matchOf, sexOf } from '@/lib/tourney';
 
@@ -20,7 +21,9 @@ export default function TourStudent({ tour, me, mates, invites }: {
         <span className={'chip ' + (tour.status === 'daftar' ? 'go' : tour.status === 'undi' ? 'ok' : '')}>{STATUS_LABEL[tour.status]}</span>
       </div>
       {tour.status === 'daftar' && <p className="muted" style={{ margin: 0 }}>Daftar dalam kategori yang anda mahu. Untuk Beregu dan Campuran, jemput seorang rakan sekelas. Rakan anda perlu log masuk dan menerima jemputan itu.</p>}
+      {tour.status === 'main' && <p className="muted" style={{ margin: 0 }}>Perlawanan sedang berlangsung. Halaman ini dikemas kini secara automatik.</p>}
       {tour.status === 'undi' && <p className="muted" style={{ margin: 0 }}>Pendaftaran ditutup. Tekan <b>Undi</b> untuk mengetahui kedudukan anda.</p>}
+      {(tour.status === 'main' || tour.status === 'tamat') ? <PlayView tour={tour} me={me} /> : <>
       {!tour.multi && <p className="note" style={{ margin: 0 }}>Setiap pelajar hanya boleh menyertai <b>satu kategori</b> dalam pertandingan ini.</p>}
       {!tour.events.some(e => eligible(e.gender, me.nama, me.sex)) && <p className="muted" style={{ margin: 0 }}>Tiada kategori dalam pertandingan ini yang dibuka untuk anda.</p>}
       {tour.events.filter(e => eligible(e.gender, me.nama, me.sex)).map(e => {
@@ -28,6 +31,7 @@ export default function TourStudent({ tour, me, mates, invites }: {
         const busyElsewhere = tour.multi ? new Set<string>() : new Set(tour.events.filter(o => o.id !== e.id).flatMap(o => o.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])));
         return <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} other={other ? catLabel(other.kind, other.gender) : null} elsewhere={busyElsewhere} />;
       })}
+      </>}
     </section>
   );
 }

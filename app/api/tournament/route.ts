@@ -3,9 +3,10 @@ import { body, handle, ok } from '@/lib/api';
 import { HttpError } from '@/lib/session';
 import { requireActiveStudent } from '@/lib/term';
 import { pickRandom } from '@/lib/tournament';
-import { Gender, Kind, catLabel, eligible, mixedOk } from '@/lib/tourney';
+import { finish, reassignUmpire } from '@/lib/matches';
+import { Gender, Kind, catLabel, checkSets, eligible, mixedOk } from '@/lib/tourney';
 
-type B = { action?: string; event?: string; to?: string; request?: string; accept?: boolean };
+type B = { action?: string; event?: string; to?: string; request?: string; accept?: boolean; match?: string; sets?: unknown };
 type Ev = { id: string; tournament_id: string; kind: Kind; gender: Gender; format: string; bracket: number; pool: string[]; status: string; term_id: number; multi: boolean };
 const uuid = (x: unknown, what = 'Data') => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, `${what} tidak sah`); return s; };
 
@@ -146,6 +147,22 @@ export async function POST(req: Request) {
           await tx`update t_entries set slot = ${slot}, drawn_at = now() where id = ${x.id}`;
           await tx`update t_events set pool = ${rest}::text[] where id = ${e.id}`;
           return ok({ slot });
+        }
+        case 'score': case 'decline': {
+          const [m] = await tx<{ id: string; tid: string; status: string; umpire: string | null; term_id: number }[]>`
+            select m.id, t.id as tid, m.status, m.umpire, t.term_id from t_matches m join t_events e on e.id = m.event_id
+            join tournaments t on t.id = e.tournament_id where m.id = ${uuid(b.match, 'Perlawanan')}`;
+          if (!m || m.term_id !== me.tid) throw new HttpError(404, 'Perlawanan tidak ditemui.');
+          await tx`select id from tournaments where id = ${m.tid} for update`;
+          const [cur] = await tx<{ status: string; umpire: string | null }[]>`select status, umpire from t_matches where id = ${m.id}`;
+          if (cur.umpire !== me.sid) throw new HttpError(403, 'Anda bukan umpire perlawanan ini.');
+          if (cur.status !== 'main') throw new HttpError(409, 'Perlawanan ini tidak lagi berlangsung (mungkin sudah direkod).');
+          const c = { tid: m.tid, termId: me.tid };
+          if (b.action === 'decline') { await reassignUmpire(tx, c, m.id, me.sid); return ok(); }
+          const r = checkSets(b.sets);
+          if ('error' in r) throw new HttpError(400, r.error);
+          await finish(tx, c, m.id, r.win, r.sets, 'umpire');
+          return ok();
         }
         default:
           throw new HttpError(400, 'Tindakan tidak dikenali');

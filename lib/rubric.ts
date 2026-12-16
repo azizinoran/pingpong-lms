@@ -1,5 +1,5 @@
 /** Dikongsi klien & server: rubrik digital dan pautan video. */
-export type Criterion = { id: string; title: string; desc: string; max: number; levels: string[] };
+export type Criterion = { id: string; title: string; desc: string; max: number; levels: string[]; domain?: string };
 export type Rubric = { cls: string; criteria: Criterion[] };
 export const LEVELS = ['Cemerlang', 'Sangat Baik', 'Baik', 'Sederhana', 'Lemah'];
 export const ASSESSMENTS = ['tunjuk-cara', 'mini-projek'] as const;

@@ -33,7 +33,7 @@ Kandungan awal: **14 minggu, 81 video dan 120 soalan** dalam Bahasa Melayu.
 3. Tampal kandungan `db/schema.sql` dan tekan **Run**.
 4. Tampal kandungan `db/seed.sql` dan tekan **Run**. Ini memasukkan 14 minggu, 81 video dan 120 soalan.
    *(Atau tampal `db/setup.sql` sahaja, yang menggabungkan kedua-duanya.)*
-   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` `db/migrate-02-cubaan-kuiz.sql` dan `db/migrate-03-peratus-tontonan.sql`, `db/migrate-04-tunjuk-cara-mini-projek.sql` (sekali sahaja, ikut turutan).
+   > Database yang dicipta dengan versi lama: jalankan `db/migrate-01-kata-laluan.sql` `db/migrate-02-cubaan-kuiz.sql` dan `db/migrate-03-peratus-tontonan.sql`, `db/migrate-04-tunjuk-cara-mini-projek.sql`, `db/migrate-05-rubrik-mini-projek.sql` (sekali sahaja, ikut turutan).
 5. Tekan **Connect**, hidupkan **Connection pooling**, kemudian salin connection string (`postgresql://…-pooler…`). String ni **RAHSIA**, jadi jangan kongsikan dengan sesiapa.
 
 > Database hanya diakses oleh server Next.js melalui `DATABASE_URL`. Pelayar pelajar tidak boleh menyambung ke database secara terus.

@@ -192,6 +192,7 @@ function Settings({ a, graded }: { a: Assessment; graded: number }) {
               <label className="f">Markah penuh<select value={c.max} onChange={e => upd(i, { max: Number(e.target.value) })}>
                 {Array.from({ length: 20 }, (_, k) => (k + 1) * 5).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
             </div>
+            <label className="f">Atribut / kluster CLS (pilihan)<input value={c.domain || ''} onChange={e => upd(i, { domain: e.target.value })} maxLength={80} placeholder="cth: CLS3d Kepimpinan" /></label>
             <label className="f">Penerangan<input value={c.desc} onChange={e => upd(i, { desc: e.target.value })} maxLength={400} /></label>
             {LEVELS.map((L, k) => (
               <label className="f" key={k} style={{ fontWeight: 500, fontSize: 14 }}>{L}

@@ -16,7 +16,7 @@ export default function RubricTable({ rubric, scores, onPick, disabled }: {
           <fieldset key={c.id} className="crit" disabled={disabled}>
             <legend>
               <span className="cid">{c.id}</span>
-              <span><b>{c.title}</b>{c.desc && <small>{c.desc}</small>}</span>
+              <span>{c.domain && <em className="cdom">{c.domain}</em>}<b>{c.title}</b>{c.desc && <small>{c.desc}</small>}</span>
               <span className={'cscore' + (val !== undefined ? ' on' : '')}>{val ?? '–'}<small>/{c.max}</small></span>
             </legend>
             <div className="levels">

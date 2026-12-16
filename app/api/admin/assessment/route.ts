@@ -46,7 +46,8 @@ export async function POST(req: Request) {
           const title = str(c.title, 120);
           if (!title) throw new HttpError(400, `Kriteria ${i + 1} perlu tajuk.`);
           const levels = LEVELS.map((_, k) => str(c.levels?.[k], 400));
-          return { id: String.fromCharCode(65 + i), title, desc: str(c.desc, 400), max, levels };
+          const domain = str(c.domain, 80);
+          return { id: String.fromCharCode(65 + i), title, desc: str(c.desc, 400), max, levels, ...(domain ? { domain } : {}) };
         });
         if (!crit.length) throw new HttpError(400, 'Rubrik perlu sekurang-kurangnya satu kriteria.');
         const rubric = { cls: str(b.cls, 40), criteria: crit };

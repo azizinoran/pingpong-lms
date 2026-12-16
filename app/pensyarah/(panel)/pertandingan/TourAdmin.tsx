@@ -84,7 +84,7 @@ function SetupForm({ title, init, counts, busy, onSave, onCancel }: {
           </fieldset>
         ))}
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 14 }}>Kalah mati: penyertaan dihadkan kepada saiz carta. Jika penyertaan kurang daripada saiz carta, petak kosong menjadi BYE (peserta itu terus mara). Jantina dikenal pasti daripada BIN/BINTI pada nama: kategori Wanita hanya dipaparkan kepada pelajar perempuan, kategori Lelaki kepada pelajar lelaki. Untuk kumpulan kecil (cth. 4 orang), pilih Liga 1 kumpulan supaya semua bertemu semua, atau Kalah mati Separuh Akhir.</p>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>Kalah mati: penyertaan dihadkan kepada saiz carta. Jika penyertaan kurang daripada saiz carta, petak kosong menjadi BYE (peserta itu terus mara). Jantina dikenal pasti daripada BIN/BINTI atau A/L, A/P pada nama (nama lain: tetapkan di tab Pelajar): kategori Wanita hanya dipaparkan kepada pelajar perempuan, kategori Lelaki kepada pelajar lelaki. Untuk kumpulan kecil (cth. 4 orang), pilih Liga 1 kumpulan supaya semua bertemu semua, atau Kalah mati Separuh Akhir.</p>
       <div style={{ display: 'flex', gap: 8 }}>
         <button className="btn" disabled={busy}>Simpan</button>
         {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Batal</button>}

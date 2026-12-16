@@ -485,3 +485,8 @@ alter table t_events drop constraint if exists t_events_groups_check;
 alter table t_events add constraint t_events_groups_check check (groups between 1 and 16);
 alter table t_events drop constraint if exists t_events_bracket_check;
 alter table t_events add constraint t_events_bracket_check check (bracket in (4, 8, 16, 32, 64));
+-- PingPong LMS PMM — migrate 09: jantina pelajar ditetapkan pensyarah (untuk nama tanpa BIN/BINTI)
+-- Jalankan SEKALI dalam Neon SQL Editor. Selamat dijalankan semula.
+alter table students add column if not exists sex text;
+alter table students drop constraint if exists students_sex_check;
+alter table students add constraint students_sex_check check (sex in ('L', 'P'));

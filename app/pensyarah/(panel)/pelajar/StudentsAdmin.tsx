@@ -1,11 +1,25 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { gender } from '@/lib/tourney';
 
 const PER = 10;
+
+/** Nama tanpa BIN/BINTI: pensyarah tetapkan jantina secara manual (untuk kategori pertandingan). */
+function SexPick({ s, busy, onSet }: { s: { sex: 'L' | 'P' | null }; busy: boolean; onSet: (sex: 'L' | 'P' | null) => void }) {
+  return (
+    <span className={'sexpick' + (s.sex ? '' : ' need')} role="group" aria-label="Tetapkan jantina">
+      {!s.sex && <span className="q">Jantina?</span>}
+      {(['L', 'P'] as const).map(x => (
+        <button key={x} type="button" disabled={busy} aria-pressed={s.sex === x} className={s.sex === x ? 'on' : ''}
+          title={x === 'L' ? 'Tetapkan lelaki' : 'Tetapkan perempuan'} onClick={() => onSet(s.sex === x ? null : x)}>{x === 'L' ? '♂ Lelaki' : '♀ Perempuan'}</button>
+      ))}
+    </span>
+  );
+}
 import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
 
-type S = { id: string; nama: string; matrik: string; kumpulan: string; registered: boolean; last: string | null; locked: boolean };
+type S = { id: string; nama: string; sex: 'L' | 'P' | null; matrik: string; kumpulan: string; registered: boolean; last: string | null; locked: boolean };
 
 function parseRows(text: string) {
   return text.replace(/^\ufeff/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
@@ -29,15 +43,17 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [askDel, setAskDel] = useState(false);
   const [page, setPage] = useState(1);
+  const [needSex, setNeedSex] = useState(false);
 
   const P = useMemo(() => { const m: Record<string, Record<number, number>> = {}; progress.forEach(([s, w, sec]) => { (m[s] ||= {})[w] = sec; }); return m; }, [progress]);
   const A = useMemo(() => { const m: Record<string, Record<number, { pct: number; score: number; total: number; tries: number }>> = {}; attempts.forEach(([s, w, pct, score, total, tries]) => { (m[s] ||= {})[w] = { pct, score, total, tries }; }); return m; }, [attempts]);
   const groups = [...new Set(students.map(s => s.kumpulan).filter(Boolean))].sort();
-  const list = students.filter(s => (!grp || s.kumpulan === grp) && (!q || (s.nama + ' ' + s.matrik + ' ' + s.kumpulan).toLowerCase().includes(q.toLowerCase())));
+  const nSex = students.filter(s => !gender(s.nama) && !s.sex).length;
+  const list = students.filter(s => (!needSex || !gender(s.nama)) && (!grp || s.kumpulan === grp) && (!q || (s.nama + ' ' + s.matrik + ' ' + s.kumpulan).toLowerCase().includes(q.toLowerCase())));
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const cur = Math.min(page, pages);
   const shown = list.slice((cur - 1) * PER, cur * PER);
-  useEffect(() => { setPage(1); }, [q, grp]);
+  useEffect(() => { setPage(1); }, [q, grp, needSex]);
   const preview = parseRows(text);
   const pickedList = students.filter(s => picked.has(s.id));
   const allOn = shown.length > 0 && shown.every(s => picked.has(s.id));
@@ -97,6 +113,8 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
       <div className="tools">
         <label className="f">Cari<input value={q} onChange={e => setQ(e.target.value)} placeholder="Nama atau matrik" style={{ width: 240 }} /></label>
         {groups.length > 0 && <label className="f">Kumpulan<select value={grp} onChange={e => setGrp(e.target.value)} style={{ width: 160 }}><option value="">Semua</option>{groups.map(g => <option key={g}>{g}</option>)}</select></label>}
+        {(nSex > 0 || needSex) && <button type="button" className={'btn sm ' + (needSex ? '' : 'ghost')} onClick={() => setNeedSex(v => !v)}>
+          {needSex ? 'Tunjuk semua pelajar' : `⚠ ${nSex} pelajar belum ditetapkan jantina`}</button>}
         {picked.size > 0 && <>
           <button className="btn danger sm" disabled={busy} onClick={() => setAskDel(true)}>Padam dipilih ({picked.size})</button>
           <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Batal pilihan</button>
@@ -116,7 +134,7 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
               return (
                 <tr key={s.id} className={picked.has(s.id) ? 'picked' : ''}>
                   <td className="c"><input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={'Pilih ' + s.nama} style={{ width: 18, minHeight: 18 }} /></td>
-                  <td>{s.nama}{s.locked && <span className="chip bad" style={{ marginLeft: 6 }}>dikunci</span>}</td>
+                  <td>{s.nama}{s.locked && <span className="chip bad" style={{ marginLeft: 6 }}>dikunci</span>}{!gender(s.nama) && <SexPick s={s} busy={busy} onSet={sex => act({ action: 'setSex', id: s.id, sex }, sex ? `${s.nama} ditetapkan sebagai ${sex === 'L' ? 'lelaki' : 'perempuan'}.` : `Jantina ${s.nama} dikosongkan.`)} />}</td>
                   <td>{s.matrik}</td><td>{s.kumpulan}</td>
                   <td>{s.registered ? <span className="chip ok">Berdaftar</span> : <span className="chip">Belum daftar</span>}</td>
                   <td className="muted">{s.last ? new Date(s.last).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short' }) : 'Belum'}</td>

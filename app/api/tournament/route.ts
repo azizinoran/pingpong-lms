@@ -48,14 +48,15 @@ export async function POST(req: Request) {
           and event_id in (select id from t_events where tournament_id = ${e.tournament_id} and id <> ${e.id})
           and (from_id in ${tx(ids)} or to_id in ${tx(ids)})`;
       };
-      const needSex = (e: Ev, nama: string, who: string) => {
-        if (!eligible(e.gender, nama)) throw new HttpError(403, `${catLabel(e.kind, e.gender)} hanya untuk pelajar ${e.gender === 'L' ? 'lelaki' : 'perempuan'}${who === 'Anda' ? '' : ` (${who})`}.`);
+      const needSex = (e: Ev, p: { nama: string; sex: string | null }, who: string) => {
+        if (!eligible(e.gender, p.nama, p.sex)) throw new HttpError(403, `${catLabel(e.kind, e.gender)} hanya untuk pelajar ${e.gender === 'L' ? 'lelaki' : 'perempuan'}${who === 'Anda' ? '' : ` (${who})`}.`);
       };
       const nameOf = async (sid: string) => {
-        const [s] = await tx<{ nama: string; term_id: number }[]>`select nama, term_id from students where id = ${sid}`;
+        const [s] = await tx<{ nama: string; sex: string | null; term_id: number }[]>`select nama, to_jsonb(students.*)->>'sex' as sex, term_id from students where id = ${sid}`;
         if (!s || s.term_id !== me.tid) throw new HttpError(404, 'Pelajar tidak ditemui dalam kelas ini.');
-        return s.nama;
+        return s;
       };
+      const mine = () => nameOf(me.sid);
 
       switch (b.action) {
         case 'join': {
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
           needOpen(e);
           if (e.kind !== 'single') throw new HttpError(400, 'Kategori ini memerlukan rakan. Hantar jemputan kepada rakan sekelas.');
           if (await entryOf(e.id, me.sid)) throw new HttpError(409, 'Anda sudah mendaftar dalam kategori ini.');
-          needSex(e, me.nama, 'Anda');
+          needSex(e, await mine(), 'Anda');
           await needFree(e, me.sid, 'Anda');
           await needRoom(e);
           await tx`insert into t_entries (event_id, p1) values (${e.id}, ${me.sid})`;
@@ -85,12 +86,12 @@ export async function POST(req: Request) {
           const to = uuid(b.to, 'Rakan');
           if (to === me.sid) throw new HttpError(400, 'Pilih rakan sekelas yang lain.');
           if (await entryOf(e.id, me.sid)) throw new HttpError(409, 'Anda sudah ada pasangan dalam kategori ini.');
-          const toName = await nameOf(to);
+          const toP = await nameOf(to), toName = toP.nama, meP = await mine();
           if (await entryOf(e.id, to)) throw new HttpError(409, `${toName} sudah ada pasangan dalam kategori ${catLabel(e.kind, e.gender)}.`);
-          needSex(e, me.nama, 'Anda'); needSex(e, toName, toName);
+          needSex(e, meP, 'Anda'); needSex(e, toP, toName);
           await needFree(e, me.sid, 'Anda');
           await needFree(e, to, toName);
-          if (e.kind === 'mixed' && !mixedOk(me.nama, toName)) throw new HttpError(400, 'Campuran mesti seorang lelaki dan seorang perempuan.');
+          if (e.kind === 'mixed' && !mixedOk(meP.nama, toP.nama, meP.sex, toP.sex)) throw new HttpError(400, 'Campuran mesti seorang lelaki dan seorang perempuan.');
           const [rev] = await tx`select id from t_requests where event_id = ${e.id} and from_id = ${to} and to_id = ${me.sid} and status = 'pending'`;
           if (rev) throw new HttpError(409, `${toName} sudah menjemput anda. Terima jemputannya di bahagian "Jemputan untuk anda".`);
           try {
@@ -122,8 +123,9 @@ export async function POST(req: Request) {
             return ok({ note: 'Rakan ini sudah berpasangan dengan orang lain.' });
           }
           await needFree(e, me.sid, 'Anda');
-          const [fn] = await tx<{ nama: string }[]>`select nama from students where id = ${r.from_id}`;
-          needSex(e, me.nama, 'Anda');
+          const fn = await nameOf(r.from_id), meP = await mine();
+          needSex(e, meP, 'Anda'); needSex(e, fn, fn.nama);
+          if (e.kind === 'mixed' && !mixedOk(meP.nama, fn.nama, meP.sex, fn.sex)) throw new HttpError(400, 'Campuran mesti seorang lelaki dan seorang perempuan.');
           await needFree(e, r.from_id, fn?.nama || 'Rakan anda');
           await needRoom(e);
           await tx`insert into t_entries (event_id, p1, p2) values (${e.id}, ${r.from_id}, ${me.sid})`;

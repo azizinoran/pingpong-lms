@@ -5,13 +5,13 @@ import { post } from '@/components/api';
 import Confirm from '@/components/Confirm';
 import DrawView from '@/components/DrawView';
 import type { Invite } from '@/lib/tournament';
-import { LETTERS, Person, ROUND_NAME, STATUS_LABEL, TEvent, Tour, catLabel, eligible, gender, matchOf } from '@/lib/tourney';
+import { LETTERS, Person, ROUND_NAME, STATUS_LABEL, Sex, TEvent, Tour, catLabel, eligible, matchOf, sexOf } from '@/lib/tourney';
 
 const fmt = (e: TEvent) => e.format === 'liga' ? (e.groups === 1 ? 'Liga · semua bertemu semua' : `Liga kumpulan · ${e.groups} kumpulan`) : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
 const slotText = (e: TEvent, slot: string) => e.format === 'liga' ? `Kumpulan ${slot}` : `Petak ${slot} · Perlawanan ${matchOf(Number(slot))}`;
 
 export default function TourStudent({ tour, me, mates, invites }: {
-  tour: Tour; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] };
+  tour: Tour; me: { id: string; nama: string; sex: Sex | null }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] };
 }) {
   return (
     <section className="card tcard" style={{ marginBottom: 16 }}>
@@ -22,8 +22,8 @@ export default function TourStudent({ tour, me, mates, invites }: {
       {tour.status === 'daftar' && <p className="muted" style={{ margin: 0 }}>Daftar dalam kategori yang anda mahu. Untuk Beregu dan Campuran, jemput seorang rakan sekelas. Rakan anda perlu log masuk dan menerima jemputan itu.</p>}
       {tour.status === 'undi' && <p className="muted" style={{ margin: 0 }}>Pendaftaran ditutup. Tekan <b>Undi</b> untuk mengetahui kedudukan anda.</p>}
       {!tour.multi && <p className="note" style={{ margin: 0 }}>Setiap pelajar hanya boleh menyertai <b>satu kategori</b> dalam pertandingan ini.</p>}
-      {!tour.events.some(e => eligible(e.gender, me.nama)) && <p className="muted" style={{ margin: 0 }}>Tiada kategori dalam pertandingan ini yang dibuka untuk anda.</p>}
-      {tour.events.filter(e => eligible(e.gender, me.nama)).map(e => {
+      {!tour.events.some(e => eligible(e.gender, me.nama, me.sex)) && <p className="muted" style={{ margin: 0 }}>Tiada kategori dalam pertandingan ini yang dibuka untuk anda.</p>}
+      {tour.events.filter(e => eligible(e.gender, me.nama, me.sex)).map(e => {
         const other = tour.multi ? null : tour.events.find(o => o.id !== e.id && o.entries.some(x => x.p1.id === me.id || x.p2?.id === me.id));
         const busyElsewhere = tour.multi ? new Set<string>() : new Set(tour.events.filter(o => o.id !== e.id).flatMap(o => o.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])));
         return <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} other={other ? catLabel(other.kind, other.gender) : null} elsewhere={busyElsewhere} />;
@@ -32,7 +32,7 @@ export default function TourStudent({ tour, me, mates, invites }: {
   );
 }
 
-function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEvent; status: Tour['status']; me: { id: string; nama: string }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] }; other: string | null; elsewhere: Set<string> }) {
+function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEvent; status: Tour['status']; me: { id: string; nama: string; sex: Sex | null }; mates: Person[]; invites: { incoming: Invite[]; outgoing: Invite[] }; other: string | null; elsewhere: Set<string> }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -47,8 +47,8 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
   const inc = invites.incoming.filter(i => i.event_id === e.id);
   const out = invites.outgoing.find(i => i.event_id === e.id);
   const taken = useMemo(() => new Set(e.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])), [e.entries]);
-  const myG = gender(me.nama);
-  const options = mates.filter(m => !taken.has(m.id) && !elsewhere.has(m.id) && eligible(e.gender, m.nama) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
+  const myG = sexOf(me.nama, me.sex);
+  const options = mates.filter(m => !taken.has(m.id) && !elsewhere.has(m.id) && eligible(e.gender, m.nama, m.sex) && (e.kind !== 'mixed' || !myG || !sexOf(m.nama, m.sex) || sexOf(m.nama, m.sex) !== myG))
     .filter(m => !q || (m.nama + ' ' + m.kumpulan).toLowerCase().includes(q.toLowerCase()));
   const full = e.format === 'kalah' && e.entries.length >= e.bracket;
 

@@ -14,15 +14,16 @@ export default async function TournamentPage() {
   if (!t?.is_active) return null;
   let tours: Awaited<ReturnType<typeof getTours>> = [], inv = { incoming: [], outgoing: [] } as Awaited<ReturnType<typeof getInvites>>;
   try { [tours, inv] = await Promise.all([getTours(t.id, true), getInvites(s.sid)]); } catch { /* jadual belum wujud */ }
-  const mates = await db()<{ id: string; nama: string; kumpulan: string }[]>`select id, nama, kumpulan from students
-    where term_id = ${t.id} and id <> ${s.sid} order by nama`;
+  const all = await db()<{ id: string; nama: string; kumpulan: string; sex: 'L' | 'P' | null }[]>`select id, nama, kumpulan, to_jsonb(students.*)->>'sex' as sex
+    from students where term_id = ${t.id} order by nama`;
+  const mates = all.filter(m => m.id !== s.sid), meSex = all.find(m => m.id === s.sid)?.sex || null;
   return (
     <>
       <Link className="back" href="/pelajar">← Laman utama</Link>
       <div className="wkhead"><span className="chip">Pertandingan dalaman</span><h1>Sertai Pertandingan</h1></div>
       {!tours.length
         ? <div className="card"><p style={{ margin: 0 }}>Tiada pertandingan dibuka buat masa ini. Pensyarah akan memaklumkan bila pendaftaran dibuka.</p></div>
-        : tours.map(x => <TourStudent key={x.id} tour={x} me={{ id: s.sid, nama: s.nama }} mates={[...mates]} invites={inv} />)}
+        : tours.map(x => <TourStudent key={x.id} tour={x} me={{ id: s.sid, nama: s.nama, sex: meSex }} mates={[...mates]} invites={inv} />)}
     </>
   );
 }

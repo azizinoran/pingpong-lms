@@ -10,22 +10,26 @@ export const STATUS_LABEL: Record<TStatus, string> = { draf: 'Draf', daftar: 'Pe
 export const LETTERS = 'ABCDEFGHIJKLMNOP'.split('');
 export const ROUND_NAME: Record<number, string> = { 4: 'Separuh Akhir', 8: 'Suku Akhir', 16: 'Pusingan 16', 32: 'Pusingan 32', 64: 'Pusingan 64' };
 
-export type Person = { id: string; nama: string; kumpulan: string };
+export type Sex = 'L' | 'P';
+export type Person = { id: string; nama: string; kumpulan: string; sex?: Sex | null };
 export type Entry = { id: string; p1: Person; p2: Person | null; slot: string | null; drawn_at: string | null };
 export type TEvent = { id: string; kind: Kind; gender: Gender; format: Format; groups: number; bracket: number; poolLeft: number; pool: string[]; entries: Entry[] };
 export type Tour = { id: string; name: string; status: TStatus; multi: boolean; created_at: string; events: TEvent[] };
 
-/** Jantina daripada nama Melayu: BIN = lelaki, BINTI = perempuan (null jika tidak pasti). */
+/** Jantina daripada nama: BIN / A/L = lelaki, BINTI / A/P = perempuan (null jika tidak pasti). */
 export function gender(nama: string): 'L' | 'P' | null {
   const n = ` ${nama.toUpperCase()} `;
-  if (/\s(BINTI|BT\.?)\s/.test(n)) return 'P';
-  if (/\s(BIN|B\.)\s/.test(n)) return 'L';
+  if (/\s(BINTI|BT\.?|A\/P)\s/.test(n)) return 'P';
+  if (/\s(BIN|B\.|A\/L)\s/.test(n)) return 'L';
   return null;
 }
 
-/** Semak pasangan Campuran: mesti seorang lelaki dan seorang perempuan (jika jantina dapat dikenal pasti). */
-export function mixedOk(a: string, b: string) {
-  const x = gender(a), y = gender(b);
+/** Jantina berkesan: tetapan pensyarah (jika ada), jika tidak diteka daripada BIN/BINTI. */
+export const sexOf = (nama: string, sex?: string | null): Sex | null => (sex === 'L' || sex === 'P') ? sex : gender(nama);
+
+/** Semak pasangan Campuran: mesti seorang lelaki dan seorang perempuan (jika jantina diketahui). */
+export function mixedOk(a: string, b: string, sa?: string | null, sb?: string | null) {
+  const x = sexOf(a, sa), y = sexOf(b, sb);
   return !(x && y && x === y);
 }
 
@@ -42,9 +46,9 @@ export function catLabel(kind: Kind, g: Gender) {
 }
 export const catKey = (kind: Kind, g: Gender) => `${kind}:${g}`;
 /** Boleh pelajar ini menyertai kategori ini? (nama tanpa BIN/BINTI tidak disekat) */
-export function eligible(g: Gender, nama: string) {
+export function eligible(g: Gender, nama: string, sex?: string | null) {
   if (g === 'all') return true;
-  const x = gender(nama);
+  const x = sexOf(nama, sex);
   return !x || x === g;
 }
 

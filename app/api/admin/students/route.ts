@@ -4,7 +4,8 @@ import { HttpError } from '@/lib/session';
 import { requireAdminWrite } from '@/lib/term';
 
 type Body = {
-  action: 'import' | 'add' | 'resetPassword' | 'resetQuiz' | 'delete' | 'deleteMany' | 'update';
+  action: 'import' | 'add' | 'resetPassword' | 'resetQuiz' | 'delete' | 'deleteMany' | 'update' | 'setSex';
+  sex?: string | null;
   rows?: { nama?: string; matrik?: string; kumpulan?: string }[];
   id?: string; ids?: string[]; week?: number; nama?: string; matrik?: string; kumpulan?: string;
 };
@@ -62,6 +63,15 @@ export async function POST(req: Request) {
         if (!own) throw new HttpError(404, 'Pelajar tidak ditemui dalam sesi ini.');
         await sql`delete from quiz_attempts where student_id = ${id} and week = ${w}`;
         await sql`delete from quiz_sessions where student_id = ${id} and week = ${w}`;
+        return ok();
+      }
+      case 'setSex': {
+        const sex = b.sex === 'L' || b.sex === 'P' ? b.sex : null;
+        try { await sql`update students set sex = ${sex} where id = ${id} and term_id = ${T}`; }
+        catch (e) {
+          if ((e as { code?: string })?.code === '42703') throw new HttpError(400, 'Jalankan db/migrate-09-jantina-pelajar.sql dalam Neon dahulu.');
+          throw e;
+        }
         return ok();
       }
       case 'delete':

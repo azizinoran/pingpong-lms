@@ -205,3 +205,10 @@ tr.picked td{background:color-mix(in srgb,var(--ball) 8%,transparent)}
 .stus button.on{border-color:var(--ball);background:color-mix(in srgb,var(--ball) 8%,transparent)}
 .stus b{display:block;font-weight:600;font-size:14px;line-height:1.25}.stus small{color:var(--mute);font-size:12px}
 .tabs a{flex:none}
+
+.pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:10px 0}
+.pager .btn{min-width:40px}
+.stutable th:nth-child(1),.stutable td:nth-child(1){position:sticky;left:0;z-index:2;background:var(--card,#fff)}
+.stutable th:nth-child(2),.stutable td:nth-child(2){position:sticky;left:42px;z-index:2;background:var(--card,#fff);box-shadow:6px 0 6px -6px rgba(0,0,0,.25);min-width:200px}
+.stutable tr.picked td:nth-child(1),.stutable tr.picked td:nth-child(2){background:#fff4ea}
+.stutable td:nth-child(1),.stutable th:nth-child(1){width:42px;min-width:42px;max-width:42px}

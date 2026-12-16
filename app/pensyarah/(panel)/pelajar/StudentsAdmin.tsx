@@ -1,5 +1,7 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+const PER = 10;
 import { useRouter } from 'next/navigation';
 import { post } from '@/components/api';
 
@@ -26,16 +28,21 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
   const [sel, setSel] = useState<S | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [askDel, setAskDel] = useState(false);
+  const [page, setPage] = useState(1);
 
   const P = useMemo(() => { const m: Record<string, Record<number, number>> = {}; progress.forEach(([s, w, sec]) => { (m[s] ||= {})[w] = sec; }); return m; }, [progress]);
   const A = useMemo(() => { const m: Record<string, Record<number, { pct: number; score: number; total: number; tries: number }>> = {}; attempts.forEach(([s, w, pct, score, total, tries]) => { (m[s] ||= {})[w] = { pct, score, total, tries }; }); return m; }, [attempts]);
   const groups = [...new Set(students.map(s => s.kumpulan).filter(Boolean))].sort();
   const list = students.filter(s => (!grp || s.kumpulan === grp) && (!q || (s.nama + ' ' + s.matrik + ' ' + s.kumpulan).toLowerCase().includes(q.toLowerCase())));
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  const cur = Math.min(page, pages);
+  const shown = list.slice((cur - 1) * PER, cur * PER);
+  useEffect(() => { setPage(1); }, [q, grp]);
   const preview = parseRows(text);
   const pickedList = students.filter(s => picked.has(s.id));
-  const allOn = list.length > 0 && list.every(s => picked.has(s.id));
+  const allOn = shown.length > 0 && shown.every(s => picked.has(s.id));
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleAll = () => setPicked(p => { const n = new Set(p); list.forEach(s => allOn ? n.delete(s.id) : n.add(s.id)); return n; });
+  const toggleAll = () => setPicked(p => { const n = new Set(p); shown.forEach(s => allOn ? n.delete(s.id) : n.add(s.id)); return n; });
 
   async function act(data: Record<string, unknown>, okMsg: string) {
     setBusy(true); setMsg('');
@@ -94,15 +101,20 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
           <button className="btn danger sm" disabled={busy} onClick={() => setAskDel(true)}>Padam dipilih ({picked.size})</button>
           <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Batal pilihan</button>
         </>}
-        <span className="muted" style={{ marginLeft: 'auto' }}>{list.length} dipaparkan</span>
+        <span className="muted" style={{ marginLeft: 'auto' }}>{list.length ? `${(cur - 1) * PER + 1}–${Math.min(cur * PER, list.length)} daripada ${list.length}` : '0 pelajar'}</span>
       </div>
       {msg && <p className={/salah|tidak|ralat|gagal/i.test(msg) ? 'err' : 'okmsg'} role="status">{msg}</p>}
 
-      <div className="card scroll" style={{ padding: 8 }}>
-        <table>
-          <thead><tr><th className="c"><input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Pilih semua yang dipaparkan" style={{ width: 18, minHeight: 18 }} /></th><th>Nama</th><th>Matrik</th><th>Kumpulan</th><th>Akaun</th><th>Log masuk</th>{weeks.map(w => <th key={w} className="c">M{w}</th>)}<th className="c">Minit</th><th className="c">Purata</th><th></th></tr></thead>
+      {pages > 1 && <nav className="pager" aria-label="Halaman senarai pelajar">
+        <button className="btn ghost sm" disabled={cur <= 1} onClick={() => setPage(cur - 1)}>← Sebelum</button>
+        {Array.from({ length: pages }, (_, i) => i + 1).map(n => <button key={n} className={'btn sm ' + (n === cur ? '' : 'ghost')} aria-current={n === cur ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
+        <button className="btn ghost sm" disabled={cur >= pages} onClick={() => setPage(cur + 1)}>Seterusnya →</button>
+      </nav>}
+      <div className="card scroll" style={{ padding: 0 }}>
+        <table className="stutable">
+          <thead><tr><th className="c"><input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Pilih semua di halaman ini" style={{ width: 18, minHeight: 18 }} /></th><th>Nama</th><th>Matrik</th><th>Kumpulan</th><th>Akaun</th><th>Log masuk</th>{weeks.map(w => <th key={w} className="c">M{w}</th>)}<th className="c">Minit</th><th className="c">Purata</th><th></th></tr></thead>
           <tbody>
-            {list.map(s => {
+            {shown.map(s => {
               const pr = P[s.id] || {}, at = A[s.id] || {};
               const tot = Object.values(pr).reduce((t, x) => t + x, 0), qs = Object.values(at);
               const avg = qs.length ? Math.round(qs.reduce((t, x) => t + x.pct, 0) / qs.length) : null;
@@ -128,6 +140,12 @@ export default function StudentsAdmin({ weeks, students, progress, attempts }: {
           </tbody>
         </table>
       </div>
+      {pages > 1 && <nav className="pager" aria-label="Halaman senarai pelajar">
+        <button className="btn ghost sm" disabled={cur <= 1} onClick={() => setPage(cur - 1)}>← Sebelum</button>
+        {Array.from({ length: pages }, (_, i) => i + 1).map(n => <button key={n} className={'btn sm ' + (n === cur ? '' : 'ghost')} aria-current={n === cur ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
+        <button className="btn ghost sm" disabled={cur >= pages} onClick={() => setPage(cur + 1)}>Seterusnya →</button>
+      </nav>}
+
 
 
       {askDel && (

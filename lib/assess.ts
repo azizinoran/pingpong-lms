@@ -9,24 +9,34 @@ export type Submission = {
   scores: Record<string, number> | null; total: number | null; max_total: number | null; comment: string; graded_at: string | null;
 };
 
+/** Jadual belum wujud (migrate-04 belum dijalankan): pulangkan nilai lalai, jangan crash. */
+export async function safe<T>(f: () => Promise<T>, fallback: T): Promise<T> {
+  try { return await f(); }
+  catch (e) { if ((e as { code?: string })?.code === '42P01') return fallback; throw e; }
+}
+
 export const isAssessment = (x: string): x is AssessmentId => (ASSESSMENTS as readonly string[]).includes(x);
 
 export async function getAssessment(id: AssessmentId) {
-  const [a] = await db()<Assessment[]>`select id, title, instructions, rubric, is_open, due_at from assessments where id = ${id}`;
-  return a || null;
+  return safe(async () => {
+    const [a] = await db()<Assessment[]>`select id, title, instructions, rubric, is_open, due_at from assessments where id = ${id}`;
+    return a || null;
+  }, null);
 }
 
 export async function getSubmission(id: AssessmentId, sid: string) {
-  const [s] = await db()<Submission[]>`select * from submissions where assessment_id = ${id} and student_id = ${sid}`;
-  return s || null;
+  return safe(async () => {
+    const [s] = await db()<Submission[]>`select * from submissions where assessment_id = ${id} and student_id = ${sid}`;
+    return s || null;
+  }, null);
 }
 
 export async function getSubmissions(id: AssessmentId) {
-  return [...await db()<Submission[]>`select * from submissions where assessment_id = ${id}`];
+  return safe(async () => [...await db()<Submission[]>`select * from submissions where assessment_id = ${id}`], [] as Submission[]);
 }
 
 /** Markah penilaian video untuk tab Markah. */
 export async function getAssessmentTotals() {
-  return [...await db()<{ assessment_id: AssessmentId; student_id: string; total: number | null; max_total: number | null }[]>`
-    select assessment_id, student_id, total, max_total from submissions`];
+  type T = { assessment_id: AssessmentId; student_id: string; total: number | null; max_total: number | null };
+  return safe(async () => [...await db()<T[]>`select assessment_id, student_id, total, max_total from submissions`], [] as T[]);
 }

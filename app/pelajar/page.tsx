@@ -1,3 +1,4 @@
+import { safe } from '@/lib/assess';
 import Link from 'next/link';
 import { getSession } from '@/lib/session';
 import { getSettings, getStudentState, getVideos, getWeeks, unlocked } from '@/lib/data';
@@ -16,8 +17,9 @@ export default async function StudentHome() {
   const avg = done.length ? Math.round(done.reduce((t, a) => t + a.pct, 0) / done.length) : null;
   const next = weeks.find(w => !state.attempts[w.n]);
   const first = s.nama.split(' ')[0];
-  const mine = await db()<{ assessment_id: string; total: number | null; max_total: number | null; graded_at: string | null }[]>`
-    select assessment_id, total, max_total, graded_at from submissions where student_id = ${s.sid}`;
+  type M = { assessment_id: string; total: number | null; max_total: number | null; graded_at: string | null };
+  const mine = await safe(async () => [...await db()<M[]>`
+    select assessment_id, total, max_total, graded_at from submissions where student_id = ${s.sid}`], [] as M[]);
   const subs: Record<string, string> = { 'mini-projek': '', 'tunjuk-cara': '' };
   mine.forEach(m => { subs[m.assessment_id] = m.graded_at ? ` · ${m.total}/${m.max_total}` : ' · ✓ dihantar'; });
 

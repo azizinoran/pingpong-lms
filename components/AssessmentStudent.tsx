@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getAssessment, getSubmission } from '@/lib/assess';
 import type { AssessmentId } from '@/lib/rubric';
@@ -15,7 +14,7 @@ export default async function AssessmentStudent({ id }: { id: AssessmentId }) {
   const s = await getSession();
   if (s?.role !== 'student') return null;
   const a = await getAssessment(id);
-  if (!a) notFound();
+  if (!a) return <div className="card" style={{marginTop:24}}><h2>Belum sedia</h2><p>Halaman ini belum tersedia. Sila cuba lagi kemudian.</p></div>;
   const sub = await getSubmission(id, s.sid);
   const graded = !!sub?.graded_at;
   const max = rubricMax(a.rubric);

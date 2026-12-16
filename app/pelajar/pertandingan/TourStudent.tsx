@@ -5,9 +5,9 @@ import { post } from '@/components/api';
 import Confirm from '@/components/Confirm';
 import DrawView from '@/components/DrawView';
 import type { Invite } from '@/lib/tournament';
-import { KIND_LABEL, LETTERS, Person, ROUND_NAME, STATUS_LABEL, TEvent, Tour, gender, matchOf } from '@/lib/tourney';
+import { LETTERS, Person, ROUND_NAME, STATUS_LABEL, TEvent, Tour, catLabel, eligible, gender, matchOf } from '@/lib/tourney';
 
-const fmt = (e: TEvent) => e.format === 'liga' ? `Liga kumpulan · ${e.groups} kumpulan` : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
+const fmt = (e: TEvent) => e.format === 'liga' ? (e.groups === 1 ? 'Liga · semua bertemu semua' : `Liga kumpulan · ${e.groups} kumpulan`) : `Kalah mati · ${ROUND_NAME[e.bracket] || 'Pusingan ' + e.bracket}`;
 const slotText = (e: TEvent, slot: string) => e.format === 'liga' ? `Kumpulan ${slot}` : `Petak ${slot} · Perlawanan ${matchOf(Number(slot))}`;
 
 export default function TourStudent({ tour, me, mates, invites }: {
@@ -22,10 +22,11 @@ export default function TourStudent({ tour, me, mates, invites }: {
       {tour.status === 'daftar' && <p className="muted" style={{ margin: 0 }}>Daftar dalam kategori yang anda mahu. Untuk Beregu dan Campuran, jemput seorang rakan sekelas. Rakan anda perlu log masuk dan menerima jemputan itu.</p>}
       {tour.status === 'undi' && <p className="muted" style={{ margin: 0 }}>Pendaftaran ditutup. Tekan <b>Undi</b> untuk mengetahui kedudukan anda.</p>}
       {!tour.multi && <p className="note" style={{ margin: 0 }}>Setiap pelajar hanya boleh menyertai <b>satu kategori</b> dalam pertandingan ini.</p>}
-      {tour.events.map(e => {
+      {!tour.events.some(e => eligible(e.gender, me.nama)) && <p className="muted" style={{ margin: 0 }}>Tiada kategori dalam pertandingan ini yang dibuka untuk anda.</p>}
+      {tour.events.filter(e => eligible(e.gender, me.nama)).map(e => {
         const other = tour.multi ? null : tour.events.find(o => o.id !== e.id && o.entries.some(x => x.p1.id === me.id || x.p2?.id === me.id));
         const busyElsewhere = tour.multi ? new Set<string>() : new Set(tour.events.filter(o => o.id !== e.id).flatMap(o => o.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])));
-        return <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} other={other ? KIND_LABEL[other.kind] : null} elsewhere={busyElsewhere} />;
+        return <EventBox key={e.id} e={e} status={tour.status} me={me} mates={mates} invites={invites} other={other ? catLabel(other.kind, other.gender) : null} elsewhere={busyElsewhere} />;
       })}
     </section>
   );
@@ -47,7 +48,7 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
   const out = invites.outgoing.find(i => i.event_id === e.id);
   const taken = useMemo(() => new Set(e.entries.flatMap(x => [x.p1.id, x.p2?.id].filter(Boolean) as string[])), [e.entries]);
   const myG = gender(me.nama);
-  const options = mates.filter(m => !taken.has(m.id) && !elsewhere.has(m.id) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
+  const options = mates.filter(m => !taken.has(m.id) && !elsewhere.has(m.id) && eligible(e.gender, m.nama) && (e.kind !== 'mixed' || !myG || !gender(m.nama) || gender(m.nama) !== myG))
     .filter(m => !q || (m.nama + ' ' + m.kumpulan).toLowerCase().includes(q.toLowerCase()));
   const full = e.format === 'kalah' && e.entries.length >= e.bracket;
 
@@ -74,7 +75,7 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
   return (
     <div className="item" style={{ gap: 10 }}>
       <div className="evhead">
-        <div><b style={{ fontSize: 20 }}>{KIND_LABEL[e.kind]}</b><div className="muted" style={{ fontSize: 13 }}>{fmt(e)} · {e.entries.length} penyertaan{e.format === 'kalah' ? ` / ${e.bracket}` : ''}</div></div>
+        <div><b style={{ fontSize: 20 }}>{catLabel(e.kind, e.gender)}</b><div className="muted" style={{ fontSize: 13 }}>{fmt(e)} · {e.entries.length} penyertaan{e.format === 'kalah' ? ` / ${e.bracket}` : ''}</div></div>
         {mine && <span className="chip ok">{e.kind === 'single' ? 'Anda berdaftar' : 'Berpasangan'}</span>}
       </div>
 
@@ -91,10 +92,10 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
           )}
         </>
       ) : status === 'daftar' && other ? (
-        <p className="muted" style={{ margin: 0 }}>Anda sudah menyertai kategori <b>{other}</b>. Tarik diri daripada kategori itu dahulu jika mahu bermain dalam {KIND_LABEL[e.kind]}.</p>
+        <p className="muted" style={{ margin: 0 }}>Anda sudah menyertai kategori <b>{other}</b>. Tarik diri daripada kategori itu dahulu jika mahu bermain dalam {catLabel(e.kind, e.gender)}.</p>
       ) : status === 'daftar' ? (
         e.kind === 'single' ? (
-          <div><button className="btn" disabled={busy || full} onClick={() => act({ action: 'join' })}>{full ? 'Penuh' : 'Daftar Perseorangan'}</button>
+          <div><button className="btn" disabled={busy || full} onClick={() => act({ action: 'join' })}>{full ? 'Penuh' : `Daftar ${catLabel(e.kind, e.gender)}`}</button>
             <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>Nama anda ({me.nama}) akan didaftarkan secara automatik.</p></div>
         ) : (
           <>
@@ -102,7 +103,7 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
               <b>Jemputan untuk anda</b>
               {inc.map(i => (
                 <div key={i.id} className="invite">
-                  <span><b>{i.other.nama}</b> <span className="muted">({i.other.kumpulan})</span> mengajak anda menjadi pasangan {KIND_LABEL[e.kind]}.</span>
+                  <span><b>{i.other.nama}</b> <span className="muted">({i.other.kumpulan})</span> mengajak anda menjadi pasangan {catLabel(e.kind, e.gender)}.</span>
                   <span style={{ display: 'flex', gap: 6 }}>
                     <button className="btn sm" disabled={busy || full} onClick={() => act({ action: 'respond', request: i.id, accept: true })}>Terima</button>
                     <button className="btn ghost sm" disabled={busy} onClick={() => act({ action: 'respond', request: i.id, accept: false })}>Tolak</button>
@@ -142,7 +143,7 @@ function EventBox({ e, status, me, mates, invites, other, elsewhere }: { e: TEve
       )}
       {(status === 'undi' || status === 'tamat') && <DrawView e={e} me={me.id} started />}
 
-      {ask && <Confirm title={`Tarik diri daripada ${KIND_LABEL[e.kind]}?`} msg={partner ? `Pasangan anda dengan ${partner.nama} akan dibubarkan.` : 'Anda boleh mendaftar semula selagi pendaftaran dibuka.'}
+      {ask && <Confirm title={`Tarik diri daripada ${catLabel(e.kind, e.gender)}?`} msg={partner ? `Pasangan anda dengan ${partner.nama} akan dibubarkan.` : 'Anda boleh mendaftar semula selagi pendaftaran dibuka.'}
         okText="Tarik diri" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); act({ action: 'leave' }); }} />}
     </div>
   );

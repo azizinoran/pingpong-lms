@@ -45,9 +45,9 @@ export async function getTours(tid: number, publicOnly = false): Promise<Tour[]>
   if (!tours.length) return [];
   const ids = tours.map(t => t.id);
   const [evs, rows] = await Promise.all([
-    sql<{ id: string; tournament_id: string; kind: TEvent['kind']; format: Format; groups: number; bracket: number; pool: string[] }[]>`
-      select id, tournament_id, kind, format, groups, bracket, pool
-      from t_events where tournament_id in ${sql(ids)} order by array_position(array['single','double','mixed'], kind)`,
+    sql<{ id: string; tournament_id: string; kind: TEvent['kind']; gender: TEvent['gender']; format: Format; groups: number; bracket: number; pool: string[] }[]>`
+      select id, tournament_id, kind, gender, format, groups, bracket, pool
+      from t_events where tournament_id in ${sql(ids)} order by array_position(array['single','double','mixed'], kind), array_position(array['L','P','all'], gender)`,
     sql<Row[]>`select e.id, e.event_id, e.slot, e.drawn_at, a.id as p1, a.nama as n1, a.kumpulan as k1, b.id as p2, b.nama as n2, b.kumpulan as k2
       from t_entries e join t_events v on v.id = e.event_id join students a on a.id = e.p1 left join students b on b.id = e.p2
       where v.tournament_id in ${sql(ids)} order by e.created_at`
@@ -56,7 +56,7 @@ export async function getTours(tid: number, publicOnly = false): Promise<Tour[]>
   return tours.map(t => ({
     ...t,
     events: evs.filter(e => e.tournament_id === t.id).map(e => ({
-      id: e.id, kind: e.kind, format: e.format, groups: e.groups, bracket: e.bracket, poolLeft: e.pool.length, pool: [...e.pool],
+      id: e.id, kind: e.kind, gender: e.gender, format: e.format, groups: e.groups, bracket: e.bracket, poolLeft: e.pool.length, pool: [...e.pool],
       entries: rows.filter(r => r.event_id === e.id).map((r): Entry => ({
         id: r.id, slot: r.slot, drawn_at: r.drawn_at, p1: P(r.p1, r.n1, r.k1), p2: r.p2 ? P(r.p2, r.n2!, r.k2!) : null
       }))

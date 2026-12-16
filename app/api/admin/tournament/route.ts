@@ -3,20 +3,20 @@ import { body, handle, ok } from '@/lib/api';
 import { HttpError } from '@/lib/session';
 import { requireAdminWrite } from '@/lib/term';
 import { buildPool, pickRandom } from '@/lib/tournament';
-import { Format, KIND_LABEL, KINDS, Kind, TStatus } from '@/lib/tourney';
+import { CATS, Format, Gender, Kind, TStatus, catLabel } from '@/lib/tourney';
 
-type EvIn = { kind?: Kind; on?: boolean; format?: Format; groups?: number; bracket?: number };
+type EvIn = { kind?: Kind; gender?: Gender; on?: boolean; format?: Format; groups?: number; bracket?: number };
 type B = { action?: string; id?: string; name?: string; multi?: boolean; events?: EvIn[]; status?: TStatus; event?: string; entry?: string };
 const uuid = (x: unknown) => { const s = String(x || ''); if (!/^[0-9a-f-]{36}$/i.test(s)) throw new HttpError(400, 'Data tidak sah'); return s; };
 const NEXT: Record<TStatus, TStatus[]> = { draf: ['daftar'], daftar: ['draf', 'undi'], undi: ['daftar', 'tamat'], tamat: ['undi'] };
 
 function cleanEvents(list: EvIn[] | undefined) {
-  const out = KINDS.map(k => {
-    const e = (list || []).find(x => x.kind === k) || {};
+  const out = CATS.map(({ kind: k, gender: g }) => {
+    const e = (list || []).find(x => x.kind === k && (x.gender || 'all') === g) || {};
     const format: Format = e.format === 'liga' ? 'liga' : 'kalah';
-    const groups = Math.max(2, Math.min(16, Math.round(Number(e.groups) || 8)));
-    const bracket = [8, 16, 32, 64].includes(Number(e.bracket)) ? Number(e.bracket) : 32;
-    return { kind: k, on: !!e.on, format, groups, bracket };
+    const groups = Math.max(1, Math.min(16, Math.round(Number(e.groups) || 8)));
+    const bracket = [4, 8, 16, 32, 64].includes(Number(e.bracket)) ? Number(e.bracket) : 32;
+    return { kind: k, gender: g, on: !!e.on, format, groups, bracket };
   });
   if (!out.some(e => e.on)) throw new HttpError(400, 'Pilih sekurang-kurangnya satu kategori.');
   return out;
@@ -35,17 +35,17 @@ export async function POST(req: Request) {
         return t;
       };
       const event = async (id: string) => {
-        const [e] = await tx<{ id: string; tournament_id: string; kind: Kind; format: Format; groups: number; bracket: number; pool: string[]; status: TStatus }[]>`
-          select e.id, e.tournament_id, e.kind, e.format, e.groups, e.bracket, e.pool, t.status
+        const [e] = await tx<{ id: string; tournament_id: string; kind: Kind; gender: Gender; format: Format; groups: number; bracket: number; pool: string[]; status: TStatus }[]>`
+          select e.id, e.tournament_id, e.kind, e.gender, e.format, e.groups, e.bracket, e.pool, t.status
           from t_events e join tournaments t on t.id = e.tournament_id where e.id = ${id} and t.term_id = ${T} for update of e`;
         if (!e) throw new HttpError(404, 'Kategori tidak ditemui.');
         return e;
       };
       /** Kosongkan undian dan sediakan petak baharu mengikut bilangan penyertaan semasa. */
-      const reset = async (e: { id: string; kind: Kind; format: Format; groups: number; bracket: number }) => {
+      const reset = async (e: { id: string; kind: Kind; gender: Gender; format: Format; groups: number; bracket: number }) => {
         const [c] = await tx<{ n: number }[]>`select count(*)::int as n from t_entries where event_id = ${e.id}`;
-        if (e.format === 'kalah' && c.n > e.bracket) throw new HttpError(400, `${KIND_LABEL[e.kind]}: ${c.n} penyertaan melebihi saiz carta ${e.bracket}.`);
-        if (e.format === 'liga' && c.n > 0 && c.n < e.groups) throw new HttpError(400, `${KIND_LABEL[e.kind]}: hanya ${c.n} penyertaan untuk ${e.groups} kumpulan. Kurangkan bilangan kumpulan.`);
+        if (e.format === 'kalah' && c.n > e.bracket) throw new HttpError(400, `${catLabel(e.kind, e.gender)}: ${c.n} penyertaan melebihi saiz carta ${e.bracket}.`);
+        if (e.format === 'liga' && c.n > 0 && c.n < e.groups) throw new HttpError(400, `${catLabel(e.kind, e.gender)}: hanya ${c.n} penyertaan untuk ${e.groups} kumpulan. Kurangkan bilangan kumpulan.`);
         await tx`update t_entries set slot = null, drawn_at = null where event_id = ${e.id}`;
         await tx`update t_events set pool = ${buildPool(e.format, e.groups, e.bracket, c.n)}::text[] where id = ${e.id}`;
       };
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
           if (!name) throw new HttpError(400, 'Sila isi nama pertandingan.');
           const evs = cleanEvents(b.events).filter(e => e.on);
           const [t] = await tx<{ id: string }[]>`insert into tournaments (term_id, name, multi_event) values (${T}, ${name}, ${!!b.multi}) returning id`;
-          for (const e of evs) await tx`insert into t_events (tournament_id, kind, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.format}, ${e.groups}, ${e.bracket})`;
+          for (const e of evs) await tx`insert into t_events (tournament_id, kind, gender, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.gender}, ${e.format}, ${e.groups}, ${e.bracket})`;
           return ok({ id: t.id });
         }
         case 'update': {
@@ -67,12 +67,12 @@ export async function POST(req: Request) {
           await tx`update tournaments set name = ${name}, multi_event = ${!!b.multi} where id = ${t.id}`;
           for (const e of cleanEvents(b.events)) {
             if (e.on) {
-              await tx`insert into t_events (tournament_id, kind, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.format}, ${e.groups}, ${e.bracket})
-                on conflict (tournament_id, kind) do update set format = excluded.format, groups = excluded.groups, bracket = excluded.bracket`;
+              await tx`insert into t_events (tournament_id, kind, gender, format, groups, bracket) values (${t.id}, ${e.kind}, ${e.gender}, ${e.format}, ${e.groups}, ${e.bracket})
+                on conflict (tournament_id, kind, gender) do update set format = excluded.format, groups = excluded.groups, bracket = excluded.bracket`;
             } else {
-              const [c] = await tx<{ n: number }[]>`select count(*)::int as n from t_entries e join t_events v on v.id = e.event_id where v.tournament_id = ${t.id} and v.kind = ${e.kind}`;
-              if (c?.n) throw new HttpError(400, `Kategori ${KIND_LABEL[e.kind]} sudah ada ${c.n} penyertaan dan tidak boleh dibuang.`);
-              await tx`delete from t_events where tournament_id = ${t.id} and kind = ${e.kind}`;
+              const [c] = await tx<{ n: number }[]>`select count(*)::int as n from t_entries e join t_events v on v.id = e.event_id where v.tournament_id = ${t.id} and v.kind = ${e.kind} and v.gender = ${e.gender}`;
+              if (c?.n) throw new HttpError(400, `Kategori ${catLabel(e.kind, e.gender)} sudah ada ${c.n} penyertaan dan tidak boleh dibuang.`);
+              await tx`delete from t_events where tournament_id = ${t.id} and kind = ${e.kind} and gender = ${e.gender}`;
             }
           }
           return ok();
@@ -84,8 +84,8 @@ export async function POST(req: Request) {
           if (to === 'undi' && t.status === 'daftar') {
             await tx`update t_requests set status = 'cancelled', responded_at = now() where status = 'pending'
               and event_id in (select id from t_events where tournament_id = ${t.id})`;
-            const evs = await tx<{ id: string; kind: Kind; format: Format; groups: number; bracket: number }[]>`
-              select id, kind, format, groups, bracket from t_events where tournament_id = ${t.id} for update`;
+            const evs = await tx<{ id: string; kind: Kind; gender: Gender; format: Format; groups: number; bracket: number }[]>`
+              select id, kind, gender, format, groups, bracket from t_events where tournament_id = ${t.id} for update`;
             for (const e of evs) await reset(e);
           }
           if (to === 'daftar' && t.status === 'undi') {

@@ -144,6 +144,7 @@ td.pass{color:var(--ok);font-weight:600}td.fail{color:var(--bad);font-weight:600
 @media print{.top,.noprint{display:none!important}body{background:#fff}.main{padding:0}}
 .edit{display:grid;gap:10px}
 .edit .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.item.off{opacity:.75}
 .item{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
 .item .acts{display:flex;gap:8px;flex-wrap:wrap}
 .optrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
@@ -266,3 +267,5 @@ tr.picked td{background:color-mix(in srgb,var(--ball) 8%,transparent)}
 .steps .st.done{color:var(--ink)}
 .invite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
 .match.empty{opacity:.6;border-style:dashed}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cats{align-items:start}.cats .item{align-content:start}
